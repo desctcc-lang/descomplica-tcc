@@ -1,10 +1,10 @@
 """Grava em audio/ todas as falas fixas de fases.js. Rode de novo sempre que mudar um texto.
 Uso: python gerar_audios.py kokoro-v1.0.onnx voices.bin   (requer kokoro-onnx, soundfile, node e ffmpeg)
-Nomes: <fase>-<passo>-c cliente | e1, e2 correções | m sugestão | <fase>-f fala de encerramento"""
+Nomes: <fase>-<passo>-c cliente | e1, e2 correções | q motivo | m sugestão | <fase>-f fala de encerramento"""
 import json,re,subprocess,sys,os
 from multiprocessing import Pool
 AQUI=os.path.dirname(os.path.abspath(__file__))
-SR=('pm_santa',.98,1.06)
+SR=('sr',1.14,1.08)  # mistura de vozes jovens, montada em abre()
 VOZ={'Camila':('pf_dora',1.03,1),'Renata':('pf_dora',.97,.98),'Rogério':('pm_alex',.95,1.05),'Jéssica':('pf_dora',1.08,1.15),'Lucas':('pm_alex',1.07,1),
 'Fábio':('pm_alex',1,1.05),'Patrícia':('pf_dora',.99,1.08),'Seu Antônio':('pm_alex',.88,.92),'Diego':('pm_alex',1.05,1.1),'Bruna':('pf_dora',1.05,1.05),
 'Marcelo':('pm_alex',.92,1.05),'Aline':('pf_dora',1.01,.98),'Wesley':('pm_alex',.97,.98),'Tatiane':('pf_dora',.96,1.03),'Larissa':('pf_dora',1.06,1),
@@ -15,12 +15,12 @@ def fala(t):
     return t
 def lista():
     f=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/fases.js',encoding='utf8').read()+';console.log(JSON.stringify([...FASES,SURPRESA]))']))
-    r=[('pausa','Pausa! Essa resposta ainda não chegou lá. Leia a correção na tela e ouça um bom caminho.',SR)]
+    r=[('pausa','Pausa! Essa resposta ainda não chegou lá. A correção está na tela.',SR)]
     for x in f:
         v=VOZ.get(x['c']['n'],('pf_dora',1.01,1.04))
         for k,p in enumerate(x['p']):
             b=f"{x['id']}-{k}-"
-            r+=[(b+'c',p['cli'],SR if p.get('sis') else v),(b+'e1','Pausa! '+p['no'][0][1],SR),(b+'e2','Pausa! '+p['no'][1][1],SR),(b+'m','Um bom caminho: '+p['ok'],SR)]
+            r+=[(b+'c',p['cli'],SR if p.get('sis') else v),(b+'e1','Pausa! '+p['no'][0][1],SR),(b+'e2','Pausa! '+p['no'][1][1],SR),(b+'q','O motivo: '+p['pq'],SR),(b+'m','Um bom caminho: '+p['ok'],SR)]
         r.append((x['id']+'-f',x['end'],v))
     return r
 def abre(m,v):
@@ -28,10 +28,12 @@ def abre(m,v):
     import onnxruntime as o
     from kokoro_onnx import Kokoro
     s=o.SessionOptions();s.intra_op_num_threads=1
+    global JOVEM
     K=Kokoro.from_session(o.InferenceSession(m,s,providers=['CPUExecutionProvider']),v)
+    JOVEM=K.get_voice_style('pm_alex')*.5+K.get_voice_style('am_puck')*.5
 def grava(i):
     n,t,(v,tom,vel)=i
-    a,r=K.create(fala(t),voice=v,speed=vel,lang='pt-br')
+    a,r=K.create(fala(t),voice=JOVEM if v=='sr' else v,speed=vel,lang='pt-br')
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(r),'-ac','1','-i','-','-af',f'asetrate={int(r*tom)},aresample={r},atempo={1/tom:.4f},loudnorm=I=-17:TP=-2,aresample=24000','-b:a','48k',f'{AQUI}/audio/{n}.mp3'],input=a.astype('float32').tobytes(),check=True)
     return n
 def empacota():
