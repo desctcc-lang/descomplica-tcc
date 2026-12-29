@@ -23,3 +23,19 @@ const BIB=[
 {n:'Citação direta e indireta',q:'O professor falou que minha citação direta está errada. O que é isso?',pq:'Dúvida técnica com explicação pronta. Ajudar aqui já mostra cuidado.',t:'Na citação direta, você cita exatamente o que o autor falou e coloca a página na citação. Na citação indireta, você escreve a ideia com suas palavras e coloca apenas o sobrenome do autor e o ano. Isso serve para diferenciar uma da outra.'},
 {n:'Relatório de plágio',q:'Como eu confiro se o trabalho tem plágio?',pq:'O áudio apresenta o CopySpider. Não prometa zero por cento.',t:'O relatório de plágio é um documento que você recebe junto com o seu trabalho. Ele mostra a semelhança do texto com outras fontes, para você conferir a autenticidade. O aplicativo que utilizamos é o CopySpider.'}
 ];
+
+// Áudio indicado em cada passo da trilha: 'fase-passo' = nomes aceitos, o primeiro é o recomendado
+const INDICA={
+'marina-4':['Golpe','Garantias'],'marina-5':['Correções','Garantias'],
+'cleide-0':['Projeto de extensão online','Projeto de extensão'],'cleide-6':['Garantias'],
+'rosana-0':['Relatório de estágio'],'rosana-6':['Garantias de estágio'],
+'tema-1':['Jurisprudência'],
+'preco-1':['Formas de pagamento','Garantias'],'preco-2':['Garantias'],
+'extensao-0':['Estácio: projeto de extensão','Projeto de extensão online'],'extensao-1':['Projeto de extensão online'],'extensao-2':['Estácio: projeto de extensão'],
+'estagio-1':['Relatório de estágio'],'estagio-2':['Garantias de estágio','Relatório de estágio'],
+'paginas-0':['Monografia x artigo'],'paginas-1':['Monografias'],'paginas-2':['Projeto x artigo'],
+'campo-0':['Pesquisa de campo'],'campo-2':['Pesquisa de campo'],
+'barato-0':['Golpe','Garantias'],'barato-1':['Garantias'],
+'dificeis-0':['Relatório de plágio'],'dificeis-1':['IA'],
+'follow2h-2':['Garantias'],'especial-1':['Formas de pagamento'],'especial-2':['Formas de pagamento','Garantias'],
+'bravo-1':['Correções','Garantias']};

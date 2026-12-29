@@ -15,7 +15,9 @@ def fala(t):
     return t
 def lista():
     f=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/fases.js',encoding='utf8').read()+';console.log(JSON.stringify([...FASES,SURPRESA]))']))
-    r=[('pausa','Pausa! Essa resposta ainda não chegou lá. A correção está na tela.',SR)]
+    bib=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/biblioteca.js',encoding='utf8').read()+';console.log(JSON.stringify(BIB.map(b=>b.n)))']))
+    r=[(f'bib-{i}','Aqui cabe o áudio '+re.sub(r'\bx\b','ou',n).replace('IA','í á').replace('TCC I','T C C um')+'.',SR) for i,n in enumerate(bib)]
+    r+=[('pausa','Pausa! Essa resposta ainda não chegou lá. A correção está na tela.',SR)]
     for x in f:
         v=VOZ.get(x['c']['n'],('pf_dora',1.01,1.04))
         for k,p in enumerate(x['p']):

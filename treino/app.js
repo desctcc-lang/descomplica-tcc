@@ -94,14 +94,14 @@ const telas=t=>{for(const k of ['casa','folha','conversa'])$(k).hidden=k!=t;docu
 function volta(){ctl?.abort();ctl=null;paraMic();cala();P=null;telas('casa');casa();scrollTo(0,0)}
 $('sair').onclick=volta;
 function briefing(i,sf){
- ctl?.abort();ctl=null;cala();P=null;const f=i<0?sf||surpresa():FASES[i];carrega(f.id);carrega('pausa');telas('folha');
+ ctl?.abort();ctl=null;cala();P=null;const f=i<0?sf||surpresa():FASES[i];carrega(f.id);carrega('pausa');carrega('bib');telas('folha');
  $('folha').innerHTML=`<div class="painel"><div class="lado">${rosto(f.c)}<h2>${esc(f.c.n)}</h2><p>${esc(f.c.d)}</p></div><div class="txt"><p>${i<0?'Treino livre':`Fase ${i+1} de ${FASES.length}`}, cerca de ${f.min} min</p><h1>${esc(f.t)}</h1><p><b>Dica do Sr. Desc:</b> ${esc(f.dica)}</p><ul>${f.p.map(p=>`<li>${esc(p.meta)}</li>`).join('')}</ul><div class="acoes"><button class="btn esc" id="vai">Assumir a conversa</button><button class="btn vaz" id="nao">Voltar à trilha</button></div></div></div>`;
  $('vai').onclick=()=>comeca(i,f);$('nao').onclick=volta;$('folha').scrollTop=0;
 }
 function comeca(i,f){
  P={i,f:i<0?f:null,k:0,conf:60,erros:0,tent:0,notas:[],miss:[],coach:null,opcoes:false,ord:sorteia(),ocup:false,
   log:[...(f.c.antiga?[]:[{q:'robo',t:''}]),...(f.pre?[{q:'auto',t:f.pre}]:[]),{q:f.p[0].sis?'sis':'cli',t:f.p[0].cli,a:f.id+'-0-c'}]};
- $('msg').value='';telas('conversa');tudo();guarda();ouveUltima();
+ $('msg').value='';abreBib(false);telas('conversa');tudo();guarda();ouveUltima();
 }
 const sorteia=()=>[0,1,2].sort(()=>Math.random()-.5);
 const guarda=()=>window.claude?.hot?.snapshot?.(()=>P?{P:{...P,ocup:false},m:$('msg').value}:{});
@@ -119,9 +119,11 @@ async function ouveCoach(qual,forca){
  if(!vozViva&&!c.am)trocaSugestao(c);
  r=await fala('Um bom caminho: '+c.melhor,'coach',b('m'),c.am,forca);
  if(r=='falhou'&&!c.am&&P===meu&&P.coach===c){vozViva=false;trocaSugestao(c);r=await fala('','coach',b('m'),c.am,forca)}
+ const ind=indica();if(r=='ok'&&ind&&P===meu&&P.coach===c)r=await fala('Aqui cabe o áudio '+ind[0]+'.','coach',b('m'),'bib-'+BIB.findIndex(x=>x.n==ind[0]),forca);
  if(r=='falhou'&&P===meu)status('O som não abriu. Toque em Ouvir correção e motivo.',1);
  return r}
 function trocaSugestao(c){const p=F().p[P.k];c.melhor=p.ok;c.am=F().id+'-'+P.k+'-m';P.miss.at(-1).m=p.ok;const e=$('coach').querySelector('.melhor span');if(e)e.textContent=p.ok}
+const indica=()=>INDICA[F().id+'-'+P.k];
 const usaOp=()=>ia===null||P.opcoes;
 function etapas(){const e=F().p[Math.min(P.k,F().p.length-1)].et,fim=P.k>=F().p.length;$('etapas').hidden=!e;if(e)$('etapas').innerHTML=ETAPAS.map((n,i)=>`<li class="${i<e||fim?'f':i==e?'a':''}" ${i==e&&!fim?'aria-current="step"':''}>${n}</li>`).join('');const at=$('etapas').querySelector('.a');if(at)$('etapas').scrollLeft=at.offsetLeft-90}
 const odsTx=o=>Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
@@ -134,7 +136,7 @@ function ficha(){
 const onda=n=>[...Array(22)].map((_,i)=>`<i style="height:${28+Math.abs(Math.sin(i*1.7+n)*68)|0}%"></i>`).join('');
 const triagem=()=>{const c=F().c,r=[['Qual é o seu nome?',c.n.replace(/^(Dona|Seu) /,'')],['Qual curso você faz?',c.tri[0]],['Em qual faculdade?',c.tri[1]],['Qual trabalho você precisa?',c.tri[2]],['Qual é a data de entrega?',c.tri[3]],['Qual é a sua maior dificuldade?',c.tri[4]||'Tempo']];return `<div class="robo"><b>Início da conversa</b><small>O robô perguntou. O cliente acha que fala com você desde o começo.</small><dl>${r.map(([p,x])=>`<dt>${p}</dt><dd>${esc(x)}</dd>`).join('')}</dl></div>`};
 function logs(){
- $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}${m.arq?`<div class="arq"><b>${esc(m.arq[0])}</b><small>${esc(m.arq[1])}</small></div>`:''}</div>`:m.q=='orc'?`<div class="b eu orc"><small>Orçamento enviado</small>${esc(m.t)}</div>`:m.q=='robo'?triagem():m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div data-n="${n}" class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
+ $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}${m.arq?`<div class="arq"><b>${esc(m.arq[0])}</b><small>${esc(m.arq[1])}</small></div>`:''}</div>`:m.q=='orc'?`<div class="b eu orc"><small>Orçamento enviado</small>${esc(m.t)}</div>`:m.q=='dica'?`<div class="dica">${esc(m.t)}</div>`:m.au?`<div data-n="${n}" class="b eu ${m.x?'x':''}"><small class="bibn">Áudio da biblioteca</small><b>${esc(m.au)}</b>${m.x?'':`<details><summary>Ver o texto do áudio</summary>${esc(BIB.find(b=>b.n==m.au).t)}</details>`}</div>`:m.q=='robo'?triagem():m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div data-n="${n}" class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
  $('log').scrollTop=1e6;
 }
 $('log').onclick=e=>{const b=e.target.closest('[data-ouve]');if(b&&P)ouve(+b.dataset.ouve,true)};
@@ -142,12 +144,12 @@ $('coach').onclick=e=>{const b=e.target.closest('[data-c]');if(b&&P?.coach)ouveC
 const PLAY='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>';
 function coach(){
  const c=P.coach;$('coach').hidden=!c;if(!c)return;
- $('coach').innerHTML=`<img src="sr-desc.jpg" alt="Sr. Desc"><div><h3>Pausa! Vamos corrigir</h3><p><b>O que deu errado:</b> ${esc(c.porque)}</p>${c.motivo?`<p class="mot"><b>Por que isso importa:</b> <span>${esc(c.motivo)}</span></p>`:''}<p class="melhor"><b>Um bom caminho:</b> <span>${esc(c.melhor)}</span></p><div class="acoes ouvir"><button data-c="e">${PLAY}Ouvir correção e motivo</button><button data-c="m">${PLAY}Ouvir sugestão</button></div></div>`;
+ $('coach').innerHTML=`<img src="sr-desc.jpg" alt="Sr. Desc"><div><h3>Pausa! Vamos corrigir</h3><p><b>O que deu errado:</b> ${esc(c.porque)}</p>${c.motivo?`<p class="mot"><b>Por que isso importa:</b> <span>${esc(c.motivo)}</span></p>`:''}<p class="melhor"><b>Um bom caminho:</b> <span>${esc(c.melhor)}</span></p>${indica()?`<p class="cabe"><b>Áudio para enviar aqui:</b> ${esc(indica()[0])}</p>`:''}<div class="acoes ouvir"><button data-c="e">${PLAY}Ouvir correção e motivo</button><button data-c="m">${PLAY}Ouvir sugestão</button></div></div>`;
  $('coach').scrollTop=0;$('log').scrollTop=1e6;
 }
 function status(t,mau){$('st').textContent=t;$('st').className=mau?'m':''}
 function barra(){
- const op=usaOp();$('escreve').hidden=op;$('ops').hidden=!op;$('mic').hidden=!dit;$('envia').disabled=P.ocup;$('mic').disabled=P.ocup;
+ const op=usaOp();$('escreve').hidden=op;$('ops').hidden=!op;$('mic').hidden=!dit;$('envia').disabled=P.ocup;$('abib').disabled=P.ocup;if(P.ocup)abreBib(false);$('mic').disabled=P.ocup;
  if(op){const p=F().p[P.k],l=[[p.ok],...p.no];$('ops').innerHTML=P.ord.map(o=>`<button data-o="${o}" ${P.ocup?'disabled':''}>${esc(l[o][0])}</button>`).join('')}
  status(P.ocup?F().c.n+' está ouvindo...':op?(P.coach?'Escolha de novo a sua resposta':'Escolha a melhor resposta'):P.coach?'Agora é sua vez: responda de novo com suas palavras':dit?'Grave um áudio ou escreva':'Escreva ou use o microfone do teclado para falar');conta();
 }
@@ -160,6 +162,13 @@ $('ops').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||!P||P.ocup)retu
  resolve(l[o],o==0?{acertou:true,nota:10,...seguinte()}:{acertou:false,nota:2,porque:p.no[o-1][1],melhor:p.ok,ae:id+'e'+o,am:id+'m'})};
 
 const seguinte=(k=P.k+1)=>F().p[k]?{cliente:F().p[k].cli,a:F().id+'-'+k+'-c'}:{cliente:F().end,a:F().id+'-f'};
+/* enviar áudio da biblioteca no lugar do texto */
+function abreBib(v){$('audios').hidden=!v;$('abib').parentNode.classList.toggle('bib',v);$('abib').textContent=v?'Voltar às respostas':'Enviar áudio da biblioteca';$('abib').setAttribute('aria-expanded',v)}
+$('audios').innerHTML=BIB.map(b=>`<button data-au="${esc(b.n)}">${esc(b.n)}</button>`).join('');
+$('abib').onclick=()=>abreBib($('audios').hidden);
+$('audios').onclick=e=>{const b=e.target.closest('[data-au]');if(!b||!P||P.ocup)return;abreBib(false);paraMic();
+ const n=b.dataset.au,x=BIB.find(v=>v.n==n),ind=indica(),p=F().p[P.k],id=F().id+'-'+P.k+'-',t='Enviou o áudio "'+n+'" da biblioteca: '+x.t;
+ resolve(t,ind?.includes(n)?{acertou:true,nota:10,au:n,...seguinte()}:{acertou:false,nota:2,au:n,porque:(ind?'O áudio '+n+' não responde ao que o cliente acabou de dizer. ':'Aqui nenhum áudio da biblioteca substitui a sua resposta. O áudio '+n+' é para outro momento. ')+'Use quando for este o caso: '+x.pq,melhor:p.ok,am:id+'m'})};
 /* microfone */
 let dit=null,ouvindo=false,base='',manda=false;
 function paraMic(){manda=false;return dit&&ouvindo?Promise.resolve(dit.stop()).catch(()=>{}):Promise.resolve()}
@@ -185,11 +194,11 @@ ${manual}
 CLIENTE: ${f.c.n}. ${f.c.d}${f.c.tri?` Dados já respondidos: curso ${f.c.tri[0]}, faculdade ${f.c.tri[1]}, trabalho ${f.c.tri[2]}, prazo ${f.c.tri[3]}, maior dificuldade ${f.c.tri[4]||'não informada'}.`:''}
 FASE: ${f.t}. ${f.dica}
 CONVERSA ATÉ AQUI:
-${P.log.filter(m=>!m.x&&m.q!='robo').map(m=>(({cli:'Cliente',eu:'Atendente',auto:'Mensagem automática',sis:'Situação'})[m.q]||'Orçamento enviado')+': '+m.t+(m.arq?` [enviou o arquivo ${m.arq[0]}, que diz: ${m.arq[1]}]`:'')).join('\n')}
+${P.log.filter(m=>!m.x&&m.q!='robo'&&m.q!='dica').map(m=>(({cli:'Cliente',eu:'Atendente',auto:'Mensagem automática',sis:'Situação'})[m.q]||'Orçamento enviado')+': '+m.t+(m.arq?` [enviou o arquivo ${m.arq[0]}, que diz: ${m.arq[1]}]`:'')).join('\n')}
 
 OBJETIVO DESTA RESPOSTA: ${p.meta}
 EXEMPLO DE BOA RESPOSTA (só referência, outras formas valem): ${p.ok}
-POR QUE ISSO IMPORTA: ${p.pq}
+${indica()?`ÁUDIO PRONTO QUE CABE AQUI: "${indica()[0]}". Se a atendente disser que vai enviar esse áudio, aceite.\n`:''}POR QUE ISSO IMPORTA: ${p.pq}
 ERROS COMUNS: ${p.no.map(n=>n[0]+' => '+n[1]).join(' | ')}
 ${q?`PRÓXIMA FALA DO CLIENTE (mantenha os fatos e a pergunta, adapte ao que a atendente disse): ${q.cli}`:`FALA FINAL DO CLIENTE (satisfeito, encerra a conversa, adapte): ${f.end}`}
 
@@ -224,14 +233,14 @@ async function responde(t){
 async function resolve(t,r){
  const meu=P,f=F(),p=f.p[P.k];cala();P.ocup=false;$('msg').value='';base='';
  if(!r.acertou){
-  P.log.push({q:'eu',t,x:1});P.erros++;P.tent++;P.conf=Math.max(0,P.conf-20);
+  P.log.push({q:'eu',t,x:1,au:r.au});P.erros++;P.tent++;P.conf=Math.max(0,P.conf-20);
   P.coach={porque:String(r.porque),motivo:String(r.motivo||p.pq),aq:r.motivo?undefined:f.id+'-'+P.k+'-q',melhor:String(r.melhor||p.ok),ae:r.ae,am:r.am||(r.melhor?undefined:f.id+'-'+P.k+'-m')};P.miss.push({t,q:P.coach.motivo,m:P.coach.melhor});P.ord=sorteia();
   toque(false);tudo();guarda();
   await ouveCoach();
   if(P===meu&&P.conf<=0)resultado(false);return}
  if(!r.a&&!vozViva)Object.assign(r,seguinte());
  const nota=Math.max(5,Math.min(10,+r.nota||8));P.notas.push(nota*10*[1,.7,.5][Math.min(2,P.tent)]);
- P.log.push({q:'eu',t});P.conf=Math.min(100,P.conf+(P.tent?8:16));P.tent=0;P.coach=null;P.k++;P.ord=sorteia();
+ const ind=indica();P.log.push({q:'eu',t,au:r.au});if(ind&&!r.au)P.log.push({q:'dica',t:'Aqui também cabe o áudio: '+ind[0]});P.conf=Math.min(100,P.conf+(P.tent?8:16));P.tent=0;P.coach=null;P.k++;P.ord=sorteia();
  if(p.orc)P.log.push({q:'orc',t:p.orc});
  const pr=f.p[P.k];P.log.push(pr?.sis?{q:'sis',t:pr.cli,a:f.id+'-'+P.k+'-c'}:{q:'cli',t:String(r.cliente),a:r.a,arq:pr?.arq});toque(true);
  const acabou=P.k>=f.p.length;if(acabou){P.ocup=true;ficha();logs();coach();status('Fase concluída');$('ops').innerHTML=''}else{tudo();guarda()}
