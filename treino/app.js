@@ -244,6 +244,30 @@ function resultado(venceu){
  $('folha').scrollTop=0;if($('seg'))$('seg').onclick=()=>briefing(i<0?-1:i+1);$('rep').onclick=()=>briefing(i,f);$('tri').onclick=volta;
 }
 $('trilha').onclick=e=>{const b=e.target.closest('.fase');if(b&&!b.disabled)briefing(+b.dataset.i)};
+/* jogo rápido: qual áudio enviar */
+const mistura=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+let Q=null;const recorde=()=>{try{return +localStorage.getItem('treino-audios')||0}catch{return 0}};
+function quiz(){cala();P=null;Q={l:mistura(BIB).slice(0,10),i:0,n:0,m:[]};telas('folha');pergunta()}
+function pergunta(){
+ const q=Q.l[Q.i],ops=mistura([q,...mistura(BIB.filter(b=>b!=q)).slice(0,3)]);
+ $('folha').innerHTML=`<div class="painel"><div class="lado"><img src="sr-desc.jpg" alt="Sr. Desc"><h2 id="qn">Acertos: ${Q.n} de ${Q.i}</h2></div><div class="txt"><p>Pergunta ${Q.i+1} de ${Q.l.length}. Qual áudio da biblioteca você envia?</p><div class="b fala-q">${esc(q.q)}</div><div class="ops" id="qops">${ops.map(o=>`<button data-n="${esc(o.n)}">${esc(o.n)}</button>`).join('')}</div><div id="qr" role="status"></div></div></div>`;
+ $('qops').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const ok=b.dataset.n==q.n;toque(ok);if(ok)Q.n++;else Q.m.push(q);$('qn').textContent=`Acertos: ${Q.n} de ${Q.i+1}`;
+  for(const x of $('qops').children){x.disabled=true;if(x.dataset.n==q.n)x.className='certa';else if(x==b)x.className='errada'}
+  $('qr').innerHTML=`<p><b>${ok?'Isso mesmo.':'O certo é '+esc(q.n)+'.'}</b> ${esc(q.pq)}</p><button class="btn esc" id="qseg">${Q.i+1<Q.l.length?'Próxima pergunta':'Ver resultado'}</button>`;
+  $('qseg').onclick=()=>{Q.i++;Q.i<Q.l.length?pergunta():fechaQuiz()};$('qseg').focus()};
+}
+function fechaQuiz(){
+ const r=Math.max(recorde(),Q.n);try{localStorage.setItem('treino-audios',r)}catch{}
+ const h=hoje();if(!G.dias.includes(h)){G.dias.push(h);salva()}
+ $('folha').innerHTML=`<div class="painel"><div class="lado"><img src="sr-desc.jpg" alt="Sr. Desc"><h2>Seu recorde: ${r} de 10</h2></div><div class="txt"><h1>Você acertou ${Q.n} de ${Q.l.length}</h1>${Q.m.length?`<p>Reveja estes áudios:</p><ul>${Q.m.map(m=>`<li><b>${esc(m.n)}</b><br>${esc(m.pq)}</li>`).join('')}</ul>`:'<p>Você conhece a biblioteca inteira desta rodada.</p>'}<div class="acoes"><button class="btn esc" id="qde">Jogar de novo</button><button class="btn vaz" id="qtri">Ver a trilha</button></div></div></div>`;
+ $('folha').scrollTop=0;$('qde').onclick=quiz;$('qtri').onclick=volta}
+$('quiz').onclick=quiz;
+/* biblioteca */
+const semAc=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function biblioteca(){const b=semAc($('busca').value.trim()),l=BIB.filter(x=>semAc(x.n+' '+x.q+' '+x.t).includes(b));
+ $('bib').innerHTML=l.length?l.map(x=>`<details><summary>${esc(x.n)}</summary><p><b>Use quando:</b> ${esc(x.pq)}</p><p class="tx">${esc(x.t)}</p><button class="btn esc" data-cp="${esc(x.n)}" ${x.n=='IA'?'hidden':''}>Copiar texto</button></details>`).join(''):'<p>Nenhum áudio com essa palavra. Tente outra.</p>'}
+$('busca').oninput=biblioteca;biblioteca();
+$('bib').onclick=async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{await navigator.clipboard.writeText(BIB.find(x=>x.n==b.dataset.cp).t);b.textContent='Copiado'}catch{b.textContent='Selecione o texto e copie'}setTimeout(()=>b.textContent='Copiar texto',2000)};
 $('surp').onclick=()=>briefing(-1);
 $('continuar').onclick=()=>briefing(proxima());
 

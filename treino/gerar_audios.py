@@ -5,7 +5,7 @@ import json,re,subprocess,sys,os
 from multiprocessing import Pool
 AQUI=os.path.dirname(os.path.abspath(__file__))
 SR=('sr',1.14,1.08)  # mistura de vozes jovens, montada em abre()
-VOZ={'Camila':('pf_dora',1.03,1),'Renata':('pf_dora',.97,.98),'Rogério':('pm_alex',.95,1.05),'Jéssica':('pf_dora',1.08,1.15),'Lucas':('pm_alex',1.07,1),
+VOZ={'Gabriel':('pm_alex',1.02,1.06),'Sandra':('pf_dora',.93,1),'Henrique':('pm_alex',.99,1),'Isabela':('pf_dora',1.04,1.1),'Camila':('pf_dora',1.03,1),'Renata':('pf_dora',.97,.98),'Rogério':('pm_alex',.95,1.05),'Jéssica':('pf_dora',1.08,1.15),'Lucas':('pm_alex',1.07,1),
 'Fábio':('pm_alex',1,1.05),'Patrícia':('pf_dora',.99,1.08),'Seu Antônio':('pm_alex',.88,.92),'Diego':('pm_alex',1.05,1.1),'Bruna':('pf_dora',1.05,1.05),
 'Marcelo':('pm_alex',.92,1.05),'Aline':('pf_dora',1.01,.98),'Wesley':('pm_alex',.97,.98),'Tatiane':('pf_dora',.96,1.03),'Larissa':('pf_dora',1.06,1),
 'Théo':('pm_alex',1.09,1.08),'Vanessa':('pf_dora',1,1.14),'Dona Sônia':('pf_dora',.9,.97)}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Treino de atendimento</title>
-<meta name="claude:search" content="Jogo de treinamento de vendas da Descomplica TCC em 18 fases. Um cliente simulado conversa por áudio e texto, como no WhatsApp, e o treinador Sr. Desc interrompe, corrige e pede nova tentativa. Tem trilha de fases, estrelas, confiança do cliente, ranking da equipe e manual editável. Visual dourado e carvão. Também chamado de simulador de atendimento, roleplay de vendas.">
+<meta name="claude:search" content="Jogo de treinamento de vendas da Descomplica TCC em 22 fases. Um cliente simulado conversa por áudio e texto, como no WhatsApp, e o treinador Sr. Desc interrompe, corrige e pede nova tentativa. Tem trilha de fases, estrelas, confiança do cliente, ranking da equipe e jogo rápido sobre qual áudio enviar, biblioteca de respostas e manual editável. Visual dourado e carvão. Também chamado de simulador de atendimento, roleplay de vendas.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -67,6 +67,10 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
 .b.x{background:#F6D5CF;text-decoration:line-through;text-decoration-color:var(--erro)}
 .robo{align-self:center;width:min(100%,460px);border:2px dashed #221F1C66;border-radius:14px;padding:12px 16px;font-size:15px}.robo small{display:block;font-size:14px}.mot{margin-top:4px}
 .robo dl{margin:6px 0 0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:4px 14px}.robo dd{margin:0;font-weight:600}
+.surp+.surp{margin-top:30px;padding-top:30px;border-top:1px solid #fff3}
+#busca{font:16px Figtree,sans-serif;width:min(100%,460px);min-height:48px;padding:10px 14px;margin:16px 0;border:2px solid var(--carvao);border-radius:12px;background:var(--papel);color:var(--carvao)}
+#bib{columns:2 340px;column-gap:28px}#bib details{break-inside:avoid;border-bottom:1px solid #221F1C40;padding:4px 0}#bib summary{min-height:44px;padding:9px 0;font-weight:700;cursor:pointer}#bib .tx{white-space:pre-line;margin:8px 0 12px}#bib .btn{margin-bottom:14px}
+.fala-q{font-size:20px;font-weight:600}#qops{width:100%;max-width:560px}#qops button{color:var(--carvao)}#qops .certa{background:#CFE8D8;border-color:var(--ok)}#qops .errada{background:#F6D5CF;border-color:var(--erro)}#qr{display:grid;gap:14px;justify-items:start;max-width:60ch}
 .surp{display:flex;gap:28px;align-items:center;justify-content:space-between;flex-wrap:wrap}.surp p{max-width:62ch}.surp>div{flex:1 1 320px}
 .aud{display:flex;align-items:center;gap:10px;margin-bottom:6px;border:0;background:none;padding:0;width:210px;max-width:100%;min-height:44px}
 .aud b{flex:none;width:40px;height:40px;border-radius:50%;background:var(--carvao);color:var(--ouro);display:grid;place-items:center}
@@ -84,7 +88,7 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
 .mic{width:60px;height:60px;border-radius:50%;border:0;background:var(--carvao);color:var(--ouro);display:grid;place-items:center}
 .mic.on{background:var(--erro);color:#fff;animation:pulsa 1s infinite alternate}@keyframes pulsa{to{box-shadow:0 0 0 9px #B3261E44}}
 .st{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:8px;min-height:21px}.st .m{color:var(--erro);font-weight:700}
-.ops{display:grid;gap:8px}.ops button{text-align:left;padding:12px 16px;min-height:48px;border:2px solid var(--carvao);border-radius:12px;background:#fff;font-weight:500;line-height:1.4}.ops button:hover{background:var(--ouro2)}
+.ops{display:grid;gap:8px}.ops button{text-align:left;padding:12px 16px;min-height:48px;border:2px solid var(--carvao);border-radius:12px;background:#fff;font-weight:500;line-height:1.4}.ops button:not(:disabled):hover{background:var(--ouro2)}
 #folha{overflow:auto}.painel{min-height:100%;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
 .painel>.lado{background:var(--carvao);display:grid;place-items:center;padding:28px;color:var(--creme);text-align:center;align-content:center;gap:14px}
 .painel>.lado svg,.painel>.lado img{width:min(300px,56vw);border-radius:50%;background:var(--ouro)}
@@ -115,7 +119,9 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
   <button class="btn" id="continuar"></button>
  </div><img src="estudio.jpg" alt="Sr. Desc e o aluno Théo no estúdio da Descomplica TCC"></section>
  <div class="larg" id="trilha"></div>
- <section class="faixa esc"><div class="larg surp"><div><h2>Cliente surpresa</h2><p>Curso, faculdade, tipo de trabalho e prazo mudam a cada partida: projeto de extensão, projeto integrado, artigo, monografia, dissertação, tese e outros. Vale para o dia de treino e não altera a trilha.</p></div><button class="btn" id="surp">Atender cliente surpresa</button></div></section>
+ <section class="faixa esc"><div class="larg surp"><div><h2>Cliente surpresa</h2><p>Curso, faculdade, tipo de trabalho e prazo mudam a cada partida: projeto de extensão, projeto integrado, artigo, monografia, dissertação, tese e outros. Vale para o dia de treino e não altera a trilha.</p></div><button class="btn" id="surp">Atender cliente surpresa</button></div>
+ <div class="larg surp"><div><h2>Qual áudio você envia?</h2><p>Dez mensagens de clientes, quatro áudios por vez. Escolha o certo da biblioteca e veja na hora por que ele serve.</p></div><button class="btn" id="quiz">Jogar 10 perguntas</button></div></section>
+ <section class="faixa"><div class="larg"><h2>Biblioteca de áudios</h2><p>Procure pelo assunto, faculdade ou palavra do cliente.</p><input id="busca" type="search" placeholder="Exemplo: cartão, Estácio, correção" aria-label="Buscar na biblioteca"><div id="bib"></div></div></section>
  <section class="faixa"><div class="larg"><h2>Ranking da equipe</h2><p id="rkmsg"></p><div id="rank"></div></div></section>
  <section class="faixa esc"><div class="larg"><h2>Manual que o Sr. Desc usa para corrigir</h2>
   <p id="mantxt"></p><div class="pre" id="manver"></div>
@@ -132,5 +138,6 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
  </section>
 </div>
 <script src="fases.js"></script>
+<script src="biblioteca.js"></script>
 <script src="app.js"></script>
 </body></html>
