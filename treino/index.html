@@ -62,6 +62,8 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
 #etapas{flex:none;list-style:none;margin:0;padding:10px max(3vw,14px);display:flex;gap:6px;background:var(--papel);border-bottom:1px solid #221F1C33;font-size:14px;overflow-x:auto}#etapas li{flex:1 0 auto;padding-top:7px;border-top:5px solid #221F1C2E}#etapas .f{border-color:var(--ok)}#etapas .a{border-color:var(--ouro);font-weight:700}
 #abib{margin-top:10px;min-height:44px;padding:8px 16px;border:2px solid var(--carvao);border-radius:22px;background:none;font-size:15px}#abib:hover,#abib[aria-expanded=true]{background:var(--carvao);color:var(--creme)}
 #audios{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-height:32vh;overflow:auto}#audios button{min-height:44px;padding:8px 14px;border:1px solid var(--carvao);border-radius:10px;background:#fff;font-size:15px}#audios button:hover{background:var(--ouro2)}
+#guia{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--creme);border:2px solid var(--ouro);border-radius:12px;padding:8px 14px;margin-bottom:10px;font-size:15px}#guiaouve{flex:none;min-height:44px;padding:6px 14px;border:2px solid var(--carvao);border-radius:22px;background:none;font-size:15px}#guiaouve:hover{background:var(--ouro2)}
+.elogio{align-self:center;width:min(100%,560px);display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:12px 14px;border-radius:14px;background:#DDEFE3;font-size:15px}.elogio img{width:44px;height:44px;border-radius:50%;object-fit:cover}.elogio p{margin-top:6px}.elogio.falando{box-shadow:0 0 0 2px var(--ok)}
 .barra.bib .ops{display:none}.dica{align-self:flex-end;font-size:14px;font-weight:600;padding:6px 12px;border:2px dashed #221F1C66;border-radius:10px}.bibn{display:block;font-size:14px}.b details{margin-top:6px;font-size:15px;white-space:pre-line}.b summary{cursor:pointer;min-height:32px}.cabe{margin-top:8px}
 .arq{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--creme)}.arq b,.arq small{display:block}.arq small{font-size:14px}.orc{white-space:pre-line;font-size:15px}.orc small{display:block;font-weight:600;font-size:14px}
 .ods{margin:0;background:#fff;border-radius:12px;padding:16px;display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:6px 16px;width:100%;max-width:62ch;font-size:15px}.ods dt{font-weight:700;overflow-wrap:anywhere;max-width:150px}.ods dd{margin:0;white-space:pre-line}
@@ -120,7 +122,7 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
 <main id="casa">
  <section class="hero"><div>
   <h1>Treino de atendimento</h1>
-  <p>O cliente fala com você como no WhatsApp. Você responde por áudio ou texto. Se escorregar, o Sr. Desc para a conversa, explica o motivo e você tenta de novo. Comece pelos atendimentos completos e use as outras fases para treinar cada parte.</p>
+  <p>O cliente fala com você como no WhatsApp. Você responde por áudio ou texto. Se escorregar, o Sr. Desc para a conversa, explica o motivo e você tenta de novo. Se acertar, ele conta por que funcionou. Comece pelos atendimentos completos e use as outras fases para treinar cada parte.</p>
   <div class="placar" id="placar"></div>
   <button class="btn" id="continuar"></button>
  </div><img src="estudio.jpg" alt="Sr. Desc e o aluno Théo no estúdio da Descomplica TCC"></section>
@@ -138,12 +140,13 @@ body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minma
 <div id="conversa" hidden>
  <aside class="ficha" id="ficha"></aside>
  <section class="papo"><ol id="etapas" hidden></ol><div id="log" aria-live="polite"></div>
-  <div><div id="coach" hidden></div><div class="barra"><div class="st"><span id="st" role="status"></span><span id="cont"></span></div>
+  <div><div id="coach" hidden></div><div class="barra"><div id="guia" hidden><p><b>Orientação do Sr. Desc:</b> <span id="guiatx"></span></p><button id="guiaouve">Ouvir</button></div><div class="st"><span id="st" role="status"></span><span id="cont"></span></div>
    <div class="escreve" id="escreve"><textarea id="msg" aria-label="Sua resposta" placeholder="Escreva sua resposta"></textarea><button class="btn esc" id="envia">Enviar</button><button class="mic" id="mic" aria-label="Gravar áudio" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
    <div class="ops" id="ops" hidden></div><button id="abib" aria-expanded="false" aria-controls="audios">Enviar áudio da biblioteca</button><div id="audios" hidden></div></div></div>
  </section>
 </div>
 <script src="fases.js"></script>
 <script src="biblioteca.js"></script>
+<script src="orientacoes.js"></script>
 <script src="app.js"></script>
 </body></html>

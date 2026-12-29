@@ -17,6 +17,9 @@ def lista():
     f=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/fases.js',encoding='utf8').read()+';console.log(JSON.stringify([...FASES,SURPRESA]))']))
     bib=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/biblioteca.js',encoding='utf8').read()+';console.log(JSON.stringify(BIB.map(b=>b.n)))']))
     r=[(f'bib-{i}','Aqui cabe o áudio '+re.sub(r'\bx\b','ou',n).replace('IA','í á').replace('TCC I','T C C um')+'.',SR) for i,n in enumerate(bib)]
+    r+=[(f'elogio-{i}',t,SR) for i,t in enumerate(['Muito bem! Gostei dessa resposta.','Boa! É assim que se atende.','Isso aí! Mandou bem.','Muito bom! Você cuidou do cliente.'],1)]
+    ori=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/orientacoes.js',encoding='utf8').read()+';console.log(JSON.stringify(ORIENTA))']))
+    r+=[(f'{i}-{k}-d','Pense nisto: '+t,SR) for i,l in ori.items() for k,t in enumerate(l)]
     r+=[('pausa','Pausa! Essa resposta ainda não chegou lá. A correção está na tela.',SR)]
     for x in f:
         v=VOZ.get(x['c']['n'],('pf_dora',1.01,1.04))
@@ -46,7 +49,7 @@ def empacota():
         por.setdefault(n.split('-')[0],{})[n]=base64.b64encode(open(f'{AQUI}/audio/{n}.mp3','rb').read()).decode()
     for k,d in por.items():json.dump(d,open(f'{AQUI}/audio/{k}.json','w'))
 if __name__=='__main__':
-    l=lista();l=[i for i in l if not sys.argv[3:] or i[0].startswith(tuple(sys.argv[3:]))]
+    l=lista();l=[i for i in l if not sys.argv[3:] or i[0].startswith(tuple(sys.argv[3:])) or ('orienta' in sys.argv and i[0].endswith('-d'))]
     with Pool(4,abre,sys.argv[1:3]) as p:
         for k,_ in enumerate(p.imap_unordered(grava,l),1):
             if k%40==0:print(k,'de',len(l),flush=True)
