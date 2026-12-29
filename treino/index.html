@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Treino de atendimento</title>
+<meta name="claude:search" content="Jogo de treinamento de vendas da Descomplica TCC em 16 fases. Um cliente simulado conversa por áudio e texto, como no WhatsApp, e o treinador Sr. Desc interrompe, corrige e pede nova tentativa. Tem trilha de fases, estrelas, confiança do cliente, ranking da equipe e manual editável. Visual dourado e carvão. Também chamado de simulador de atendimento, roleplay de vendas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ouro:#E6B94E;--ouro2:#F3D27C;--carvao:#221F1C;--carvao2:#322D28;--creme:#FFF7E3;--papel:#FFFDF7;--erro:#B3261E;--ok:#22643F}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ouro);color:var(--carvao);font:16px/1.5 Figtree,system-ui,sans-serif;color-scheme:light;overflow-x:clip}
+h1,h2,h3,.num{font-family:Montserrat,system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0}button{font:600 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #1F5FBF;outline-offset:2px}
+.btn{min-height:48px;padding:12px 22px;border:0;border-radius:12px;background:var(--ouro);color:var(--carvao)}
+.btn:hover{background:var(--ouro2)}.btn.esc{background:var(--carvao);color:var(--creme)}.btn.esc:hover{background:#000}
+.btn.vaz{background:none;box-shadow:inset 0 0 0 2px currentColor}
+.larg{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+claude-header{--claude-background:var(--carvao);--claude-color:var(--creme);background:var(--carvao);color:var(--creme);display:flex;align-items:center;gap:12px;padding:4px 16px}
+claude-header b{font:800 14px Montserrat,sans-serif;margin-right:auto}
+claude-header button{height:36px;border:0;background:none;font-size:14px;padding:0 10px;border-radius:8px}claude-header button:hover{background:#fff2}
+
+/* casa */
+.hero{background:var(--carvao);color:var(--creme);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.hero>div{padding:clamp(28px,5vw,64px) max(4vw,16px) clamp(28px,5vw,64px) max(5vw,16px,calc((100vw - 1240px)/2));align-self:center;display:grid;gap:18px;justify-items:start}
+.hero h1{font-size:clamp(32px,4.4vw,52px)}.hero p{max-width:44ch;font-size:17px}
+.hero img{width:100%;height:100%;min-height:270px;max-height:560px;object-fit:cover;object-position:35% 40%;display:block}
+.placar{display:flex;gap:28px;flex-wrap:wrap}.placar .num{display:block;font-size:28px;color:var(--ouro)}.placar span{font-size:14px}
+.bloco{padding-block:30px;border-top:2px solid #221F1C22}.bloco:first-child{border:0}
+.bloco h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:22px}
+.rua{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;list-style:none;margin:0;padding:0}
+.rua::before{content:"";position:absolute;left:44px;right:calc(100%/var(--n) - 44px);top:31px;height:26px;background:var(--carvao)}
+.rua::after{content:"";position:absolute;left:44px;right:calc(100%/var(--n) - 44px);top:43px;border-top:3px dashed var(--ouro)}
+.fase{border:0;background:none;padding:0 14px 0 0;text-align:left;display:block;position:relative;z-index:1;width:100%}
+.fase svg{width:88px;height:88px;border-radius:50%;display:block;border:5px solid var(--carvao);background:var(--creme)}
+.fase:not(:disabled):hover svg{transform:scale(1.05)}
+.fase strong{display:block;margin-top:12px;font-size:17px;line-height:1.25}.fase small{font-size:14px;font-weight:500}
+.fase.atual svg{border-color:var(--papel);box-shadow:0 0 0 5px var(--carvao)}
+.fase:disabled{cursor:default}.fase:disabled svg{filter:grayscale(1) brightness(.75)}
+.estr{letter-spacing:2px;font-size:17px}
+.faixa{background:var(--creme);padding-block:clamp(32px,5vw,60px)}.faixa.esc{background:var(--carvao);color:var(--creme)}
+.faixa h2{font-size:clamp(24px,3vw,34px);margin-bottom:10px}
+.lin{display:grid;grid-template-columns:32px minmax(0,1.2fr) minmax(0,2fr) 90px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #221F1C33}
+.lin i{display:block;height:14px;background:#221F1C1F;border-radius:7px;overflow:hidden}.lin i u{display:block;height:100%;background:var(--carvao)}
+.lin small{grid-column:2/-1;font-size:14px}.lin .num{font-size:18px;text-align:right}
+textarea{font:16px/1.5 Figtree,system-ui,sans-serif;color:var(--carvao);background:var(--papel);border:2px solid var(--carvao);border-radius:12px;padding:12px 14px;width:100%;resize:vertical}
+#manual{min-height:340px;margin-block:18px 12px}.pre{white-space:pre-wrap;columns:2 320px;column-gap:40px;margin-top:18px}
+.acoes{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* conversa */
+#conversa{height:100%;display:grid;grid-template-columns:minmax(250px,340px) minmax(0,1fr);background:var(--creme)}
+body.jogo{height:100%;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.ficha{background:var(--carvao);color:var(--creme);padding:22px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.ficha svg.rosto{width:min(100%,190px);align-self:center;border-radius:50%;background:var(--ouro)}
+.ficha h2{font-size:24px}.ficha dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px}.ficha dt{opacity:.75}.ficha dd{margin:0;font-weight:600}
+.conf i{display:block;height:12px;border-radius:6px;background:#fff3;overflow:hidden;margin-top:6px}.conf u{display:block;height:100%;background:var(--ouro);transition:width .5s}.conf.baixa u{background:#FF7A66}
+.metas{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}.metas li{display:grid;grid-template-columns:20px 1fr;gap:8px;opacity:.72}.metas li.f,.metas li.a{opacity:1}.metas li.a{font-weight:600}
+.papo{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+#log{overflow:auto;padding:22px max(3vw,14px);display:flex;flex-direction:column;gap:12px}
+.b{max-width:min(82%,560px);padding:12px 15px;border-radius:16px;background:#fff;box-shadow:0 1px 2px #221f1c33;align-self:flex-start;border-top-left-radius:4px;overflow-wrap:anywhere}
+.b.eu{align-self:flex-end;background:var(--ouro2);border-radius:16px 4px 16px 16px}
+.b.auto{align-self:flex-end;background:#E9DFC6;border-radius:16px 4px 16px 16px;font-size:15px}.b.auto small{display:block;font-weight:600}
+.b.sis{align-self:center;background:var(--carvao);color:var(--creme);border-radius:12px;text-align:center}
+.b.x{background:#F6D5CF;text-decoration:line-through;text-decoration-color:var(--erro)}
+.aud{display:flex;align-items:center;gap:10px;margin-bottom:6px;border:0;background:none;padding:0;width:210px;max-width:100%;min-height:44px}
+.aud b{flex:none;width:40px;height:40px;border-radius:50%;background:var(--carvao);color:var(--ouro);display:grid;place-items:center}
+.aud span{flex:1;height:26px;display:flex;align-items:center;gap:3px}.aud span i{flex:1;background:var(--carvao);border-radius:2px}
+.falando .aud span i{animation:onda .7s infinite alternate}.aud span i:nth-child(3n){animation-delay:.2s!important}.aud span i:nth-child(3n+1){animation-delay:.45s!important}
+@keyframes onda{to{transform:scaleY(.35)}}
+.boca{transform-box:fill-box;transform-origin:center}.fala .boca{animation:boca .22s infinite alternate}@keyframes boca{from{transform:scaleY(.4)}to{transform:scaleY(1.5)}}
+#coach{background:var(--carvao);color:var(--creme);display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;padding:16px max(3vw,14px);max-height:46vh;overflow:auto}
+#coach img{width:104px;height:104px;object-fit:cover;border-radius:50%;border:4px solid var(--ouro)}
+#coach h3{font-size:20px;color:var(--ouro);margin-bottom:4px}#coach .melhor{margin-top:8px;padding:10px 14px;border-radius:12px;background:var(--creme);color:var(--carvao)}
+.barra{background:var(--papel);padding:12px max(3vw,14px) 14px;border-top:1px solid #221F1C33}
+.escreve{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:end}
+#msg{min-height:52px;height:78px;resize:none}
+.mic{width:60px;height:60px;border-radius:50%;border:0;background:var(--carvao);color:var(--ouro);display:grid;place-items:center}
+.mic.on{background:var(--erro);color:#fff;animation:pulsa 1s infinite alternate}@keyframes pulsa{to{box-shadow:0 0 0 9px #B3261E44}}
+.st{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:8px;min-height:21px}.st .m{color:var(--erro);font-weight:700}
+.ops{display:grid;gap:8px}.ops button{text-align:left;padding:12px 16px;min-height:48px;border:2px solid var(--carvao);border-radius:12px;background:#fff;font-weight:500;line-height:1.4}.ops button:hover{background:var(--ouro2)}
+#folha{overflow:auto}.painel{min-height:100%;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.painel>.lado{background:var(--carvao);display:grid;place-items:center;padding:28px;color:var(--creme);text-align:center;align-content:center;gap:14px}
+.painel>.lado svg,.painel>.lado img{width:min(300px,56vw);border-radius:50%;background:var(--ouro)}
+.painel>.txt{background:var(--creme);padding:clamp(24px,5vw,64px);align-content:center;display:grid;gap:18px;justify-items:start}
+.painel h1{font-size:clamp(30px,4vw,46px)}.painel ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;width:100%;max-width:62ch}
+.painel li{background:#fff;border-radius:12px;padding:12px 16px}.painel li s{color:var(--erro)}
+.grande{font-size:44px;letter-spacing:6px;line-height:1}
+@media(max-width:760px){
+ .hero{grid-template-columns:1fr}.hero img{order:-1;max-height:290px}.hero>div{padding:26px 16px 32px}
+ .rua{grid-template-columns:1fr;gap:18px}.rua::before{left:31px;right:auto;width:26px;height:auto;top:44px;bottom:44px}.rua::after{left:43px;right:auto;top:44px;bottom:44px;border:0;border-left:3px dashed var(--ouro)}
+ .fase{display:grid;grid-template-columns:88px 1fr;gap:16px;align-items:center;padding:0}.fase strong{margin:0}
+ #conversa{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ .ficha{padding:10px 16px;display:grid;grid-template-columns:52px 1fr;gap:4px 12px}.ficha svg.rosto{width:52px;grid-row:span 2}.ficha h2{font-size:18px}.ficha .d,.ficha dl,.ficha .metas{display:none}
+ #coach{grid-template-columns:60px 1fr;gap:12px}#coach img{width:60px;height:60px;border-width:3px}
+ .painel{grid-template-columns:1fr}.painel>.lado{padding:20px}.painel>.lado svg,.painel>.lado img{width:130px}
+ .lin{grid-template-columns:24px 1fr 80px}.lin i{grid-column:2/-1;grid-row:2}.lin small{grid-row:3}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<claude-header><b id="marca">Descomplica TCC</b><button id="sair" hidden>Sair da fase</button><button id="som" aria-pressed="true">Voz ligada</button></claude-header>
+<main id="casa">
+ <section class="hero"><div>
+  <h1>Treino de atendimento</h1>
+  <p>O cliente fala com você como no WhatsApp. Você responde por áudio ou texto. Se escorregar, o Sr. Desc para a conversa, corrige e você tenta de novo.</p>
+  <div class="placar" id="placar"></div>
+  <button class="btn" id="continuar"></button>
+ </div><img src="estudio.jpg" alt="Sr. Desc e o aluno Théo no estúdio da Descomplica TCC"></section>
+ <div class="larg" id="trilha"></div>
+ <section class="faixa"><div class="larg"><h2>Ranking da equipe</h2><p id="rkmsg"></p><div id="rank"></div></div></section>
+ <section class="faixa esc"><div class="larg"><h2>Manual que o Sr. Desc usa para corrigir</h2>
+  <p id="mantxt"></p><div class="pre" id="manver"></div>
+  <div id="manedit" hidden><textarea id="manual" aria-label="Manual do atendimento"></textarea><div class="acoes"><button class="btn" id="mansalva">Salvar manual</button><span id="manst" role="status"></span></div></div>
+ </div></section>
+</main>
+<div id="folha" hidden></div>
+<div id="conversa" hidden>
+ <aside class="ficha" id="ficha"></aside>
+ <section class="papo"><div id="log" aria-live="polite"></div>
+  <div><div id="coach" hidden></div><div class="barra"><div class="st"><span id="st" role="status"></span><span id="cont"></span></div>
+   <div class="escreve" id="escreve"><textarea id="msg" aria-label="Sua resposta" placeholder="Escreva sua resposta"></textarea><button class="btn esc" id="envia">Enviar</button><button class="mic" id="mic" aria-label="Gravar áudio" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+   <div class="ops" id="ops" hidden></div></div></div>
+ </section>
+</div>
+<script src="fases.js"></script>
+<script src="app.js"></script>
+</body></html>
