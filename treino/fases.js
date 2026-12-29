@@ -23,7 +23,8 @@ Projeto de TCC ou artigo de 10 páginas: R$ 390, ou 2 entregas de R$ 195.
 Artigo de 12 páginas: R$ 430. Artigo de 15 páginas: R$ 480, ou 2 entregas de R$ 240.
 Monografia de 20 páginas: R$ 620, ou 2 entregas de R$ 310.
 Relatório de estágio de 10 páginas: R$ 390. Formatação: R$ 190. Slides: R$ 220.
-Projeto de extensão Unopar ou Estácio: R$ 210.
+Projeto de extensão Unopar ou Estácio: R$ 210. Projeto integrado: R$ 220. Projeto de ensino Unopar: R$ 390.
+Dissertação de mestrado, tese de doutorado e trabalhos fora desta lista: confirmar o valor com a gestora antes de passar.
 Página adicional pedida pelo orientador: R$ 30.
 Slides de brinde só em trabalhos acima de R$ 300.
 
@@ -57,7 +58,7 @@ const BLOCOS = ['Assuma a conversa', 'Planeje e apresente', 'Contorne as dúvida
 const FASES = [
 {id:'abertura',b:0,t:'Assuma a conversa depois do robô',min:6,
  dica:'O cliente já respondeu 5 perguntas. Mostre que você leu e não repita nenhuma.',
- c:{n:'Camila',d:'Chegou pelo anúncio, está tímida e cansada de falar com robô.',tri:['Pedagogia','Unopar','Artigo','Ainda não sei'],v:'airy',skin:'#E9B48C',hair:'#5B2E1C',st:'longo',sh:'#C8553D'},
+ c:{n:'Camila',d:'Chegou pelo anúncio, está tímida e cansada de falar com robô.',tri:['Pedagogia','Unopar','Artigo científico','Ainda não sei'],v:'airy',skin:'#E9B48C',hair:'#5B2E1C',st:'longo',sh:'#C8553D'},
  p:[
  {meta:'Apresentar-se pelo nome, chamar Camila pelo nome e mostrar que leu a triagem, sem repetir perguntas do robô',cli:'Oi... já respondi as perguntas do robô. Agora é gente de verdade?',ok:'Oi, Camila! Agora é gente sim, sou a Thayse. Já vi aqui que é um artigo de Pedagogia. Como posso te ajudar?',no:[['Boa tarde. Informe nome, curso, universidade e tipo de trabalho.','O robô já perguntou tudo isso. Repetir mostra que você não leu a triagem.'],['Sim. O artigo de dez páginas custa 390 reais.','Você nem se apresentou e já falou de preço. Primeiro mostre que tem gente cuidando dela.']]},
  {meta:'Acolher a insegurança dela e perguntar qual parte está mais difícil',cli:'Que alívio! É que eu tô perdida, é a primeira vez que mexo com artigo.',ok:'Fica tranquila, querida, muita gente chega aqui assim. Qual parte está te deixando mais perdida?',no:[['Artigo é fácil, isso aí não tem segredo.','Você diminuiu a dificuldade dela. Quem está perdido precisa de acolhimento.'],['Certo. Já quer fechar o orçamento hoje?','Ela contou uma dificuldade e você pulou para a venda. Entenda o problema antes.']]},
@@ -75,7 +76,7 @@ const FASES = [
 
 {id:'leitura',b:0,t:'Leia a triagem e a pessoa',min:7,
  dica:'Descubra o que a pessoa precisa antes de oferecer qualquer coisa.',
- c:{n:'Rogério',tri:['Administração','Estácio','Artigo','45 dias'],d:'Trabalha o dia todo, cursa Administração à noite e fala pouco.',v:'rounded',skin:'#C98F65',hair:'#2B211C',st:'curto',sh:'#3C5A73',beard:1},
+ c:{n:'Rogério',tri:['Administração','Estácio','Artigo científico','45 dias'],d:'Trabalha o dia todo, cursa Administração à noite e fala pouco.',v:'rounded',skin:'#C98F65',hair:'#2B211C',st:'curto',sh:'#3C5A73',beard:1},
  p:[
  {meta:'Mostrar que leu a triagem, explicar que falta um dado para o valor e perguntar só o número de páginas',cli:'Opa. Já falei tudo pro robô. Quanto fica?',ok:'Oi, Rogério! Já li tudo aqui. Para te passar o valor certinho só falta uma coisa: quantas páginas a faculdade pede?',no:[['Depende.','Resposta seca encerra a conversa. Diga do que depende e puxe a próxima pergunta.'],['A partir de 210 reais, pode chegar a mais de mil.','Uma faixa tão larga confunde. Pergunte o número de páginas e dê o valor correto depois.']]},
  {meta:'Descobrir a maior dificuldade dele com uma pergunta aberta',cli:'Quinze páginas. Só não tenho tempo pra nada.',ok:'Imagino, trabalhar e estudar cansa mesmo. O que mais está travando você nesse artigo hoje?',no:[['Todo mundo tem tempo, é só se organizar.','Você julgou o cliente. Mostre que entende a rotina dele e pergunte onde está a trava.'],['Beleza. Vou montar o orçamento.','Ele abriu uma brecha sobre a rotina e você passou direto. Descubra a dor antes de mandar o valor.']]},
@@ -84,7 +85,7 @@ const FASES = [
 
 {id:'prazo',b:0,t:'Descubra o prazo de verdade',min:7,
  dica:'O prazo que o cliente fala primeiro quase nunca é a data final.',
- c:{n:'Jéssica',tri:['Enfermagem','Unip','Artigo','Urgente'],d:'Enfermagem, ansiosa, fala rápido e quer tudo para ontem.',v:'glassy',skin:'#8E5A3C',hair:'#1E1614',st:'cacho',sh:'#2F7F79'},
+ c:{n:'Jéssica',tri:['Enfermagem','Unip','Monografia','Urgente'],d:'Enfermagem, ansiosa, fala rápido e quer tudo para ontem.',v:'glassy',skin:'#8E5A3C',hair:'#1E1614',st:'cacho',sh:'#2F7F79'},
  p:[
  {meta:'Acalmar e perguntar a data exata em que ela precisa enviar à faculdade',cli:'Coloquei urgente no robô porque é urgente mesmo, é pra ontem! Vocês conseguem?',ok:'Calma, meu bem, vamos resolver juntas. Qual é a data exata que a faculdade marcou para o envio?',no:[['Conseguimos sim, qualquer prazo!','Você prometeu sem saber a data. Promessa no escuro vira reclamação depois.'],['Urgente é mais caro.','Você respondeu com ameaça de preço. Descubra a data antes de qualquer conclusão.']]},
  {meta:'Separar a data de envio da data da apresentação e perguntar se o orientador precisa ver antes',cli:'A banca é daqui a um mês, dia trinta.',ok:'Ótimo saber! E antes da banca, seu orientador precisa receber o trabalho em qual dia?',no:[['Então entregamos dia trinta.','Dia trinta é a banca. O trabalho precisa chegar antes, com folga para ajustes.'],['Um mês é muito tempo, relaxa.','Você desmereceu a ansiedade dela e não descobriu quando o orientador precisa ver.']]},
@@ -102,7 +103,7 @@ const FASES = [
 
 {id:'resolver',b:1,t:'Resolva antes de vender',min:9,
  dica:'O orçamento está travado. Ele só abre quando você souber a dor, a consequência e o resultado que o cliente quer.',
- c:{n:'Fábio',d:'Pai de primeira viagem, já perdeu um semestre por causa do TCC. Pede o preço logo de cara para se proteger.',tri:['Administração','Unopar','Artigo','50 dias'],v:'rounded',skin:'#EBB992',hair:'#4B2A19',st:'topete',sh:'#365E54',beard:1},
+ c:{n:'Fábio',d:'Pai de primeira viagem, já perdeu um semestre por causa do TCC. Pede o preço logo de cara para se proteger.',tri:['Administração','Unopar','Artigo científico','50 dias'],v:'rounded',skin:'#EBB992',hair:'#4B2A19',st:'topete',sh:'#365E54',beard:1},
  p:[
  {meta:'Não enrolar sobre o preço: dizer que já vai passar, explicar que quer entender o caso e perguntar o que aconteceu com o artigo até agora',cli:'Oi, só quero saber o valor. Artigo de quinze páginas.',ok:'Já te passo, Fábio! Só quero entender seu caso para te propor a coisa certa. O que aconteceu com esse artigo até agora?',no:[['Fica 480 reais. Vamos fechar?','O preço saiu sem nenhuma conversa. Agora ele só pode comparar número com número.'],['Primeiro responda minhas perguntas, depois eu falo o valor.','Você colocou condição e criou uma disputa. Diga que vai passar o valor e mostre interesse no caso.']]},
  {meta:'Acolher a perda do semestre e perguntar o que isso causou ou o que mais o preocupa agora',cli:'Aconteceu que eu reprovei semestre passado. Meu filho nasceu bem na época da entrega.',ok:'Parabéns pelo seu filho! E imagino como foi difícil escolher entre os dois. O que mais te preocupa dessa vez?',no:[['Com a gente você não reprova.','Você prometeu um resultado que não controla e passou por cima da história dele. Acolha primeiro.'],['Que pena. E qual é o tema?','Ele contou o momento mais difícil do curso e recebeu duas palavras. Reaja de verdade antes de seguir.']]},
@@ -112,7 +113,7 @@ const FASES = [
 
 {id:'preco',b:1,t:'Diga seu preço sem pedir desculpa',min:7,
  dica:'Fale o valor com firmeza, explique o que está incluído e pare de falar.',
- c:{n:'Patrícia',tri:['Psicologia','Unip','Artigo','40 dias'],d:'Cursa Psicologia, objetiva. Contou que o estágio toma as tardes e que tem medo de não dar conta do prazo.',v:'airy',skin:'#EDBE9B',hair:'#B5672B',st:'chanel',sh:'#7A3E5D'},
+ c:{n:'Patrícia',tri:['Psicologia','Unip','Artigo científico','40 dias'],d:'Cursa Psicologia, objetiva. Contou que o estágio toma as tardes e que tem medo de não dar conta do prazo.',v:'airy',skin:'#EDBE9B',hair:'#B5672B',st:'chanel',sh:'#7A3E5D'},
  p:[
  {meta:'Ligar a proposta ao que ela contou (estágio e medo do prazo) e dizer com firmeza R$ 480, sem se desculpar',cli:'Já te passei tudo: artigo de quinze páginas, Psicologia. Qual é o valor?',ok:'Patrícia, pensei em deixar uma semana de folga no prazo, já que o estágio toma suas tardes. O artigo completo fica em 480 reais.',no:[['Olha, é um pouquinho salgado, desculpa, mas fica 480.','Você pediu desculpa pelo preço. Se você acha caro, a cliente também vai achar.'],['Artigo de quinze páginas: 480 reais.','O valor está certo, mas veio solto. Ela contou do estágio e do medo do prazo: ligue a proposta a isso.']]},
  {meta:'Explicar a opção de 2 entregas de R$ 240 e que o pagamento só acontece no dia da entrega',cli:'E eu preciso pagar tudo agora?',ok:'Não! Você paga só no dia da entrega. E pode dividir em duas entregas de 240 reais.',no:[['Precisa de metade adiantado para começar.','Isso contraria a regra da casa: pagamento só no dia da entrega, nunca antes.'],['Depois a gente vê isso.','Cliente comparando preço quer clareza. Responda na hora como funciona o pagamento.']]},
@@ -121,16 +122,16 @@ const FASES = [
 
 {id:'silencio',b:1,t:'Escute o áudio até o final',min:6,
  dica:'O cliente que manda áudio longo quer ser ouvido. Responda curto e pergunte bem.',
- c:{n:'Seu Antônio',tri:['História','Uniasselvi','Projeto de TCC','50 dias'],d:'Voltou a estudar aos 58 anos, conversa bastante e tem medo de tecnologia.',v:'buttery',skin:'#D9A27C',hair:'#C9C5BD',st:'calvo',sh:'#7B4B2A',glass:1,beard:1},
+ c:{n:'Seu Antônio',tri:['História','Uniasselvi','Projeto integrado','50 dias'],d:'Voltou a estudar aos 58 anos, conversa bastante e tem medo de tecnologia.',v:'buttery',skin:'#D9A27C',hair:'#C9C5BD',st:'calvo',sh:'#7B4B2A',glass:1,beard:1},
  p:[
- {meta:'Valorizar a história dele em uma frase e fazer uma pergunta curta, sem mudar para vendas',cli:'Minha filha, eu voltei a estudar com 58 anos, acredita? Todo mundo falou que eu era doido.',ok:'Que orgulho, seu Antônio! O que fez o senhor voltar a estudar?',no:[['Que legal. Nosso artigo sai por 390 reais, com plágio, correção e slides.','Ele abriu o coração e você respondeu com tabela. Uma pergunta curta aqui vale mais que o preço.'],['Eu também acho difícil, minha tia tentou e desistiu, porque é muita coisa mesmo.','Você puxou a conversa para você e ainda desanimou o cliente.']]},
+ {meta:'Valorizar a história dele em uma frase e fazer uma pergunta curta, sem mudar para vendas',cli:'Minha filha, eu voltei a estudar com 58 anos, acredita? Todo mundo falou que eu era doido.',ok:'Que orgulho, seu Antônio! O que fez o senhor voltar a estudar?',no:[['Que legal. O projeto integrado sai por 220 reais, com relatório de plágio e correção.','Ele abriu o coração e você respondeu com tabela. Uma pergunta curta aqui vale mais que o preço.'],['Eu também acho difícil, minha tia tentou e desistiu, porque é muita coisa mesmo.','Você puxou a conversa para você e ainda desanimou o cliente.']]},
  {meta:'Descobrir com qual parte da tecnologia ele tem dificuldade, com paciência e sem infantilizar',cli:'Era um sonho antigo. Mas esse negócio de computador me derruba, viu.',ok:'A gente vai no seu ritmo. Qual parte do computador mais atrapalha o senhor?',no:[['É fácil, seu Antônio, até criança mexe.','Você constrangeu o cliente. Mostre paciência e pergunte onde ele trava.'],['Então peça para um neto ajudar.','Você passou o problema adiante. O cliente quer sentir que você vai ajudar.']]},
  {meta:'Oferecer um jeito simples de enviar as orientações e confirmar se ele consegue',cli:'É mandar arquivo. Eu nunca sei onde fica salvo.',ok:'O senhor pode tirar uma foto da folha e me mandar aqui mesmo. Fica bom assim?',no:[['Basta exportar em PDF e anexar pelo gerenciador de arquivos.','Você usou termos que ele acabou de dizer que não domina. Ofereça um caminho simples, como a foto.'],['Sem o arquivo eu não consigo fazer nada.','Você travou a conversa. Encontre outra forma de receber a orientação.']]}],
  end:'Foto eu sei tirar! Vou mandar já. Muito obrigado pela paciência, viu.'},
 
 {id:'caro',b:2,t:'“Achei caro”',min:7,
  dica:'Não brigue e não corra para o desconto. Entenda a comparação.',
- c:{n:'Diego',tri:['Educação Física','Unopar','Artigo','30 dias'],d:'Educação Física, brincalhão, pechincha por esporte.',v:'rounded',skin:'#A86F48',hair:'#19130F',st:'curto',sh:'#D08A1D'},
+ c:{n:'Diego',tri:['Educação Física','Unopar','Projeto de TCC','30 dias'],d:'Educação Física, brincalhão, pechincha por esporte.',v:'rounded',skin:'#A86F48',hair:'#19130F',st:'curto',sh:'#D08A1D'},
  p:[
  {meta:'Acolher a reação sem baixar o preço e perguntar com o que ele está comparando',cli:'Eita! 390 reais? Tá caro demais, hein!',ok:'Entendo, Diego! Me conta, está caro comparando com quê?',no:[['Consigo fazer por 300 então.','Você cortou o preço em um segundo e mostrou que o valor não era sério.'],['Caro é reprovar.','Frase de efeito com medo pressiona o cliente. Pergunte o que está por trás da objeção.']]},
  {meta:'Manter o valor com gentileza e reforçar uma ou duas garantias reais',cli:'É que tô apertado esse mês. Não rola um precinho camarada?',ok:'Esse valor já está no limite, amigo. Nele entram as correções e o relatório de plágio, sem custo extra.',no:[['Não. O preço é esse.','A posição está certa, a forma não. Mantenha o valor com gentileza e lembre o que ele recebe.'],['Vou falar com a gestora e te dou 20% agora.','Você queimou a proposta especial cedo demais e passou do limite. Ela existe só no follow-up e é de 10%.']]},
@@ -139,7 +140,7 @@ const FASES = [
 
 {id:'barato',b:2,t:'“Achei mais barato em outro lugar”',min:7,
  dica:'Compare garantias, não ataque o concorrente.',
- c:{n:'Bruna',tri:['Ciências Contábeis','Anhanguera','Artigo','35 dias'],d:'Contábeis, desconfiada, já levou um golpe na internet.',v:'glassy',skin:'#F2CDB0',hair:'#2A1A18',st:'longo',sh:'#3E3A72'},
+ c:{n:'Bruna',tri:['Ciências Contábeis','Anhanguera','Relatório de estágio','35 dias'],d:'Contábeis, desconfiada, já levou um golpe na internet.',v:'glassy',skin:'#F2CDB0',hair:'#2A1A18',st:'longo',sh:'#3E3A72'},
  p:[
  {meta:'Responder sem falar mal do concorrente e convidar a comparar as garantias',cli:'Achei um cara que faz por 150. Por que o de vocês é 390?',ok:'Bom você pesquisar, Bruna! Vale comparar as garantias. Ele cobra antes ou só depois que você vê o trabalho?',no:[['Esse aí é golpista, certeza.','Você acusou alguém sem prova. Ensine a cliente a comparar e deixe ela tirar a conclusão.'],['Então fecha com ele.','Você encerrou a venda por orgulho. A cliente voltou porque ainda tem dúvida.']]},
  {meta:'Mostrar empatia pelo golpe e explicar a ordem segura: vídeo, pagamento, arquivo',cli:'Ele pede tudo adiantado... E eu já caí em golpe uma vez, perdi 200 reais.',ok:'Sinto muito, Bruna, isso é horrível. Aqui você vê o vídeo do trabalho, paga e só então recebe o arquivo.',no:[['Também, foi pagar adiantado...','Você culpou a vítima. Acolha primeiro e depois mostre como ela fica protegida.'],['Aqui isso não acontece, fica tranquila.','Faltou explicar o motivo. Conte a ordem: vídeo, pagamento e arquivo.']]},
@@ -148,7 +149,7 @@ const FASES = [
 
 {id:'dificeis',b:2,t:'Perguntas difíceis, resposta honesta',min:8,
  dica:'Plágio, IA e nota: transparência vende mais que promessa.',
- c:{n:'Marcelo',tri:['Engenharia Civil','Estácio','Artigo','45 dias'],d:'Engenharia, cético, testa cada palavra que você fala.',v:'buttery',skin:'#DDAA84',hair:'#4A3527',st:'topete',sh:'#4B4F55',beard:1},
+ c:{n:'Marcelo',tri:['Engenharia Civil','Estácio','Monografia','45 dias'],d:'Engenharia, cético, testa cada palavra que você fala.',v:'buttery',skin:'#DDAA84',hair:'#4A3527',st:'topete',sh:'#4B4F55',beard:1},
  p:[
  {meta:'Explicar o relatório CopySpider sem prometer 0% de plágio',cli:'Me garante zero por cento de plágio?',ok:'Zero ninguém pode garantir, porque citação também conta. Você recebe o relatório CopySpider para conferir tudo.',no:[['Garanto! Zero por cento, sempre.','Citações e termos técnicos aparecem no relatório. Essa promessa não se sustenta.'],['Isso aí quase nenhum professor olha.','Você tratou um assunto sério com descaso. Explique o relatório CopySpider.']]},
  {meta:'Responder sobre IA com transparência e sem mentir, explicando o processo ou dizendo que vai confirmar',cli:'E vocês usam inteligência artificial? Fala a verdade.',ok:'Boa pergunta, e merece resposta certa. Vou te mandar um áudio explicando como a equipe trabalha. Pode ser?',no:[['Imagina, nunca!','Não negue por reflexo. Se você não tem certeza de como a equipe fez, confirme e responda a verdade.'],['Hoje todo mundo usa, para de bobeira.','Você desviou da pergunta e diminuiu a preocupação dele. Responda com transparência.']]},
@@ -157,7 +158,7 @@ const FASES = [
 
 {id:'pensar',b:3,t:'Transforme “vou pensar” em data',min:7,
  dica:'Respeite o tempo do cliente e saia da conversa com um combinado.',
- c:{n:'Aline',tri:['Serviço Social','Unopar','Artigo','40 dias'],d:'Acabou de receber o orçamento. Educada, evita dizer não.',v:'airy',skin:'#7B4A30',hair:'#120D0B',st:'coque',sh:'#B8475A'},
+ c:{n:'Aline',tri:['Serviço Social','PUC Minas','Dissertação de mestrado','90 dias'],d:'Acabou de receber o orçamento. Educada, evita dizer não.',v:'airy',skin:'#7B4A30',hair:'#120D0B',st:'coque',sh:'#B8475A'},
  p:[
  {meta:'Descobrir com leveza qual dúvida ficou, sem pressionar',cli:'Achei interessante... Vou pensar e te falo, tá?',ok:'Claro, Aline, pensa com calma! Só me conta: ficou dúvida no valor, no prazo ou em outra coisa?',no:[['Tá bom, qualquer coisa chama.','Você soltou a conversa. Uma pergunta leve descobre o que falta para ela decidir.'],['Mas a promoção acaba hoje!','Você inventou urgência. Isso quebra a confiança e contraria a regra da casa.']]},
  {meta:'Acolher que ela decide com o marido e oferecer material que facilite a conversa dos dois',cli:'É que eu preciso ver com meu marido, a gente divide as contas.',ok:'Perfeito, decidam juntos! Te mando o orçamento escrito com as garantias, assim fica fácil mostrar para ele. Pode ser?',no:[['Você precisa de permissão dele?','Você constrangeu a cliente. Dividir a decisão é normal: ajude os dois a decidir.'],['Me passa o número dele que eu convenço.','Você invadiu a relação do casal. Dê o material e deixe ela conduzir.']]},
@@ -166,7 +167,7 @@ const FASES = [
 
 {id:'follow2h',b:3,t:'Follow-up de 2 horas: vire gente',min:7,
  dica:'A mensagem automática só abre a porta. Quem entra é você: retome a história do cliente.',
- c:{n:'Wesley',d:'Recebeu há 2 horas o orçamento de R$ 480, artigo de 15 páginas. Contou que o pai está doente e o tempo sumiu.',tri:['Logística','Unopar','Artigo','40 dias'],v:'rounded',skin:'#6F432B',hair:'#0F0B09',st:'curto',sh:'#2C6E8F',beard:1},
+ c:{n:'Wesley',d:'Recebeu há 2 horas o orçamento de R$ 480, artigo de 15 páginas. Contou que o pai está doente e o tempo sumiu.',tri:['Logística','Unopar','Artigo científico','40 dias'],v:'rounded',skin:'#6F432B',hair:'#0F0B09',st:'curto',sh:'#2C6E8F',beard:1},
  pre:'Oi, Wesley! O que você achou da nossa proposta?',
  p:[
  {meta:'Agradecer o retorno, retomar algo pessoal que ele contou (o pai doente ou a falta de tempo) e perguntar o que faltou para decidir',cli:'Oi... vi sim. Achei legal, mas sei lá.',ok:'Oi, Wesley, aqui é a Thayse! Como está seu pai? Me conta com calma: o que te deixou em dúvida na proposta?',no:[['Legal! Então posso agendar?','Ele disse "sei lá" e você ouviu "sim". Descubra a dúvida antes de tentar fechar.'],['Qual parte da proposta você não entendeu?','Soou como cobrança e como robô. Retome o que ele contou e pergunte com leveza.']]},
@@ -176,7 +177,7 @@ const FASES = [
 
 {id:'especial',b:3,t:'Proposta especial sem parecer desespero',min:7,
  dica:'São duas opções: 10% de desconto ou 2 vezes no cartão. Descubra qual resolve o problema da pessoa.',
- c:{n:'Tatiane',d:'Orçamento de R$ 390, artigo de 10 páginas. Mãe de dois filhos, com o mês apertado. Respondeu ao segundo follow-up.',tri:['Pedagogia','Uniasselvi','Artigo','30 dias'],v:'airy',skin:'#D79B72',hair:'#3A211A',st:'cacho',sh:'#6B3F7C'},
+ c:{n:'Tatiane',d:'Orçamento de R$ 390, projeto de ensino. Mãe de dois filhos, com o mês apertado. Respondeu ao segundo follow-up.',tri:['Pedagogia','Unopar','Projeto de ensino','30 dias'],v:'airy',skin:'#D79B72',hair:'#3A211A',st:'cacho',sh:'#6B3F7C'},
  pre:'Oi, Tatiane! Temos uma proposta especial do gestor para você. Posso te passar?',
  p:[
  {meta:'Responder como pessoa e perguntar se o que pesa é o valor total ou pagar de uma vez, antes de apresentar as opções',cli:'Pode passar sim. Mas já aviso que esse mês tá difícil.',ok:'Obrigada por ser sincera, Tati! O que pesa mais para você: o valor total ou pagar tudo de uma vez?',no:[['Opção 1: 10%. Opção 2: cartão em 2x. Qual você quer?','Ela disse que o mês está difícil e recebeu um cardápio. Pergunte primeiro o que pesa mais.'],['Difícil está para todo mundo, né?','Você diminuiu a dificuldade dela. Acolha e descubra o que pesa mais.']]},
@@ -195,7 +196,7 @@ const FASES = [
 
 {id:'agendar',b:4,t:'Fechou? Agende e libere a produção',min:6,
  dica:'O sim do cliente ainda não é venda pronta. Confirme tudo por escrito e explique o próximo passo.',
- c:{n:'Théo',d:'Aceitou um artigo de 15 páginas em 2 entregas de R$ 240, dias 10 e 20. Quer saber o que acontece agora.',tri:['Marketing','Anhanguera','Artigo','Dia 27'],v:'rounded',skin:'#B9794E',hair:'#2E1A12',st:'cacho',sh:'#26221F',glass:1},
+ c:{n:'Théo',d:'Aceitou um artigo de 15 páginas em 2 entregas de R$ 240, dias 10 e 20. Quer saber o que acontece agora.',tri:['Marketing','Anhanguera','Artigo científico','Dia 27'],v:'rounded',skin:'#B9794E',hair:'#2E1A12',st:'cacho',sh:'#26221F',glass:1},
  p:[
  {meta:'Comemorar com o cliente e pedir o nome completo para fazer o agendamento',cli:'Fechado, pode fazer! E agora, o que acontece?',ok:'Que alegria, Théo! Agora eu agendo o seu trabalho. Me passa seu nome completo?',no:[['Ok, vou agendar.','Ele acabou de dizer sim e recebeu frieza. Comemore e peça o que falta para agendar.'],['Agora você faz o Pix.','Pagamento só no dia da entrega. Agora é a hora do agendamento.']]},
  {meta:'Confirmar por escrito o combinado: artigo de 15 páginas, dias 10 e 20, R$ 240 em cada entrega, e pedir o ok',cli:'Théo Martins da Silva. Só isso?',ok:'Só confirma para mim: artigo de quinze páginas, entregas nos dias 10 e 20, 240 reais em cada uma. Está certinho?',no:[['Só isso, obrigada!','Faltou confirmar o combinado. Páginas, datas e valores por escrito evitam briga depois.'],['Só. O total é 480 e entrego assim que der.','Assim que der não é data. Confirme dia 10 e dia 20.']]},
@@ -204,7 +205,7 @@ const FASES = [
 
 {id:'bravo',b:4,t:'Acalme o cliente bravo',min:8,
  dica:'Ouça, assuma o próximo passo e dê um prazo. Nessa ordem.',
- c:{n:'Vanessa',d:'Cliente antiga, o orientador devolveu o trabalho e ela está furiosa.',v:'glassy',skin:'#E3AC86',hair:'#7A1F1A',st:'chanel',sh:'#262322'},
+ c:{n:'Vanessa',antiga:1,tri:['Letras','Mackenzie','Tese de doutorado','Em correção'],d:'Cliente antiga, o orientador devolveu o trabalho e ela está furiosa.',v:'glassy',skin:'#E3AC86',hair:'#7A1F1A',st:'chanel',sh:'#262322'},
  p:[
  {meta:'Acolher sem se justificar nem culpar alguém e pedir o apontamento do orientador',cli:'Olha, eu tô muito chateada! O orientador devolveu o trabalho todo riscado!',ok:'Vanessa, entendo sua chateação e vou resolver com você. Me manda os apontamentos do orientador?',no:[['Calma, não precisa falar assim.','Mandar alguém se acalmar piora tudo. Reconheça o sentimento e assuma o próximo passo.'],['O orientador é que é chato mesmo.','Culpar o orientador não corrige o trabalho. Peça os apontamentos.']]},
  {meta:'Confirmar que as correções necessárias são por conta da equipe, sem custo',cli:'E ainda vou ter que pagar por isso, né? Só me faltava essa!',ok:'Não vai, não! As correções necessárias são por nossa conta, isso faz parte da garantia.',no:[['Depende do tamanho da correção.','A garantia cobre as correções necessárias. Resposta vaga aumenta a raiva.'],['São 30 reais por página.','Esse valor é de página adicional, não de correção. Aqui a garantia cobre.']]},
@@ -222,3 +223,21 @@ const FASES = [
  {meta:'Conduzir ao fechamento pedindo o nome completo e confirmando o próximo passo',cli:'Hum... gostei de você, minha filha. O que eu preciso fazer agora?',ok:'Fico feliz! Me passa seu nome completo e o modelo da faculdade, e eu já agendo as duas entregas.',no:[['Pensa direitinho e depois me fala.','Ela disse sim e você devolveu a dúvida. Peça o nome completo e agende.'],['Faz o Pix que eu começo.','Pagamento antes da entrega contraria a garantia que você acabou de vender.']]}],
  end:'Sônia Maria Ferreira, pode anotar! E vou indicar você para minha turma inteira.'}
 ];
+
+// Cliente surpresa: o jogo sorteia nome e triagem. As falas servem para qualquer curso e trabalho.
+const SORTEIO={
+ nomes:['Juliana','Fernanda','Mariana','Beatriz','Carolina','Priscila'],
+ cursos:['Pedagogia','Direito','Enfermagem','Administração','Psicologia','Ciências Contábeis','Serviço Social','Educação Física','Nutrição','Engenharia Civil','Farmácia','Gestão de RH'],
+ faculdades:['Unopar','Anhanguera','Estácio','Unip','Uniasselvi','Uninter','Faveni','Cruzeiro do Sul'],
+ trabalhos:['Projeto de extensão','Projeto de TCC','Projeto integrado','Artigo científico','Monografia','Relatório de estágio','Relatório de aula prática','Dissertação de mestrado','Tese de doutorado','Slides de apresentação'],
+ prazos:['20 dias','30 dias','45 dias','60 dias','Ainda não sei']};
+const SURPRESA={id:'surpresa',b:-1,t:'Cliente surpresa',min:8,
+ dica:'A triagem muda a cada partida. Leia as respostas do robô e resolva antes de vender.',
+ c:{n:'',d:'Acabou de sair do robô de triagem. Você só sabe o que ela respondeu nele.',tri:[],v:'airy',skin:'',hair:'',st:'',sh:''},
+ p:[
+ {meta:'Apresentar-se, chamar a cliente pelo nome, citar algo da triagem dela e perguntar como pode ajudar',cli:'Oi! O robô falou que uma pessoa ia me atender. É você?',ok:'Sou eu sim, me chamo Thayse! Já li tudo o que você contou para o robô. O que está mais difícil nesse trabalho?',no:[['Sim. Qual é o seu curso e o tipo de trabalho?','Essas respostas estão na triagem do robô. Leia antes e mostre que você já conhece o caso.'],['Sim. Vou te passar o orçamento.','Você ainda não conversou com ela. Nenhum orçamento sai antes de entender a dificuldade.']]},
+ {meta:'Reagir com empatia ao que ela contou e perguntar o que já tentou ou já tem pronto',cli:'Ai, tudo! Eu começo, apago, começo de novo. Já chorei na frente do computador.',ok:'Poxa, imagino sua angústia. Começar e apagar cansa demais mesmo. O que você já tem escrito, mesmo que ache ruim?',no:[['Entendo. Quantas páginas são?','Ela contou que chorou e recebeu um pedido de dados. Reaja ao sentimento antes de perguntar.'],['Então deixa com a gente que resolve.','Você ainda não sabe o que precisa ser resolvido. Pergunte o que ela já tem.']]},
+ {meta:'Valorizar o que ela já tem e perguntar o que está em jogo ou o que mais a preocupa',cli:'Tenho umas duas páginas, mas acho que não serve pra nada.',ok:'Serve sim, duas páginas já mostram seu caminho! Me conta: o que mais te preocupa se esse trabalho não sair?',no:[['Duas páginas é muito pouco mesmo.','Você confirmou a insegurança dela. Valorize o que já existe e continue ouvindo.'],['Joga fora, a gente começa do zero.','Você descartou o esforço dela sem nem ler. Valorize e pergunte o que mais preocupa.']]},
+ {meta:'Acolher a pressão da família e perguntar o que a deixaria tranquila, sem usar o medo para vender',cli:'Decepcionar minha mãe. Ela pagou meu curso inteiro, sabe?',ok:'Que lindo o esforço da sua mãe, dá para sentir seu carinho. O que deixaria você tranquila nas próximas semanas?',no:[['Então fecha logo, para não decepcionar ela.','Você usou a mãe dela para pressionar. Isso quebra a confiança. Acolha e pergunte o que traz tranquilidade.'],['Entendi. Você paga em quantas vezes?','Ela falou da mãe e você falou de pagamento. Reaja ao que ela contou.']]},
+ {meta:'Juntar o que ela contou, propor um plano que responda a isso e pedir permissão para apresentar a proposta',cli:'Saber que alguém tá me acompanhando e que não vai atrasar.',ok:'Então faço assim: aproveito suas páginas, te dou notícia por aqui e deixo uma semana de folga. Posso te mostrar a proposta?',no:[['Todos os nossos clientes ficam satisfeitos.','Frase genérica não responde ao pedido dela. Fale de acompanhamento e de folga no prazo.'],['Ótimo, me manda seu nome completo para fechar.','Ela ainda não viu a proposta. Mostre o plano e peça permissão para apresentar o valor.']]}],
+ end:'Pode sim! Nossa, pela primeira vez eu senti que alguém me escutou.'};

@@ -59,40 +59,66 @@ $('mansalva').onclick=async()=>{const t=$('manual').value.trim();if(!t)return;$(
 let tts=null,mudo=false,falaN=0;
 try{mudo=localStorage.getItem('treino-mudo')=='1'}catch{}
 const ptVoz=()=>speechSynthesis.getVoices().find(v=>/^pt[-_]BR/i.test(v.lang));
-function cala(){falaN++;try{tts?.stop()}catch{}try{speechSynthesis.cancel()}catch{}document.querySelectorAll('.fala,.falando').forEach(e=>e.classList.remove('fala','falando'))}
-async function fala(texto,voz,el){
- cala();if(mudo)return;const n=falaN;
- el?.classList.add('falando');if(voz!='coach')$('ficha').querySelector('.rosto')?.classList.add('fala');
- try{
-  if(tts)await tts.speak(texto,{voice:voz=='coach'?'rounded':voz,language:'pt-BR',rate:1.08});
-  else if('speechSynthesis' in window)await new Promise(r=>{const u=new SpeechSynthesisUtterance(texto);u.lang='pt-BR';const v=ptVoz();if(v)u.voice=v;u.pitch=voz=='coach'?.75:({airy:1.25,glassy:1.4,buttery:.95}[voz]||1);u.rate=1.08;u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,25000)});
- }catch{}
- if(n==falaN){el?.classList.remove('falando');$('ficha').querySelector('.rosto')?.classList.remove('fala')}
- return n==falaN;
+function cala(){falaN++;A.pause();largaA?.();try{tts?.stop()}catch{}try{speechSynthesis.cancel()}catch{}document.querySelectorAll('.fala,.falando').forEach(e=>e.classList.remove('fala','falando'))}
+/* Três fontes de voz: arquivo gravado (falas fixas), voz do Claude e voz do navegador (falas criadas na hora).
+   Devolve 'ok', 'parou' (outra fala entrou) ou 'falhou'. */
+const SOM={},CARGA={};
+const carrega=k=>CARGA[k]??=fetch('audio/'+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{for(const n in d)SOM[n]=URL.createObjectURL(new Blob([Uint8Array.from(atob(d[n]),c=>c.charCodeAt(0))],{type:'audio/mpeg'}))}).catch(()=>{delete CARGA[k]});
+const A=new Audio();let largaA=null,vozViva=true;
+async function toca(id){if(!SOM[id]){const n=falaN;await carrega(id.split('-')[0]);if(n!=falaN||!SOM[id])return false}return new Promise(r=>{largaA?.();const fim=v=>{if(largaA==sai)largaA=null;A.onended=A.onerror=null;r(v)},sai=()=>fim(true);largaA=sai;A.onended=()=>fim(true);A.onerror=()=>fim(false);A.dataset.id=id;A.src=SOM[id];A.play().catch(()=>fim(false))})}
+function falaClaude(texto,voz){return new Promise(r=>{if(!tts)return r(false);let comecou=false,off;const fim=v=>{clearTimeout(t);try{off?.()}catch{}r(v)},t=setTimeout(()=>{if(!comecou){try{tts.stop()}catch{}fim(false)}},7000);
+ try{off=tts.onState(({state})=>{if(state=='speaking')comecou=true});if(typeof off!='function')off=null;tts.speak(texto,{voice:voz=='coach'?'rounded':voz,language:'pt-BR',rate:1.08}).then(()=>fim(true),()=>fim(false))}catch{fim(false)}})}
+function falaNavegador(texto,voz){return new Promise(r=>{const v='speechSynthesis' in window&&ptVoz();if(!v)return r(false);let t=setTimeout(()=>{speechSynthesis.cancel();r(false)},3000);
+ const u=new SpeechSynthesisUtterance(texto);u.lang='pt-BR';u.voice=v;u.pitch=voz=='coach'?.75:({airy:1.25,glassy:1.4,buttery:.95}[voz]||1);u.rate=1.08;u.onstart=()=>{clearTimeout(t);t=setTimeout(()=>r(true),40000)};u.onend=()=>{clearTimeout(t);r(true)};u.onerror=()=>{clearTimeout(t);r(false)};speechSynthesis.speak(u)})}
+async function fala(texto,voz,el,id,forca){
+ cala();if(mudo&&!forca)return 'ok';const n=falaN,cli=voz!='coach';
+ el?.classList.add('falando');if(cli)$('ficha').querySelector('.rosto')?.classList.add('fala');
+ let ok=false;
+ if(id)ok=await toca(id);
+ if(!ok&&n==falaN)ok=await falaClaude(texto,voz);
+ if(!ok&&n==falaN)ok=await falaNavegador(texto,voz);
+ if(n!=falaN)return 'parou';
+ el?.classList.remove('falando');if(cli)$('ficha').querySelector('.rosto')?.classList.remove('fala');
+ return ok?'ok':'falhou';
 }
 let ac;function toque(ok){if(mudo)return;try{ac??=new AudioContext();const t=ac.currentTime;(ok?[660,880]:[330,220]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,t+i*.12);g.gain.exponentialRampToValueAtTime(.001,t+i*.12+.2);o.connect(g).connect(ac.destination);o.start(t+i*.12);o.stop(t+i*.12+.22)})}catch{}}
 function som(){$('som').textContent=mudo?'Voz desligada':'Voz ligada';$('som').setAttribute('aria-pressed',!mudo)}
-$('som').onclick=()=>{mudo=!mudo;cala();try{localStorage.setItem('treino-mudo',mudo?'1':'0')}catch{}som()};som();
+$('som').onclick=()=>{mudo=!mudo;cala();try{localStorage.setItem('treino-mudo',mudo?'1':'0')}catch{}som();if(!mudo&&P&&!P.ocup)P.coach?ouveCoach():ouveUltima()};som();
 
 /* conversa */
 let P=null,ia,ctl=null; // ia: undefined = ainda carregando, null = indisponível
-const F=()=>FASES[P.i];
+const F=()=>P.f||FASES[P.i];
+const um=l=>l[Math.random()*l.length|0];
+function surpresa(){const S=SORTEIO,f=JSON.parse(JSON.stringify(SURPRESA));Object.assign(f.c,{n:um(S.nomes),tri:[um(S.cursos),um(S.faculdades),um(S.trabalhos),um(S.prazos)],skin:um(['#F0C6A4','#E0A67E','#C68A62','#8E5A3C','#6F432B']),hair:um(['#1E1614','#5B2E1C','#8A5A2B','#7A1F1A']),st:um(['longo','chanel','cacho','coque']),sh:um(['#C8553D','#2F7F79','#6B3F7C','#365E54','#3E3A72']),glass:Math.random()<.3});return f}
 const telas=t=>{for(const k of ['casa','folha','conversa'])$(k).hidden=k!=t;document.body.classList.toggle('jogo',t!='casa');$('sair').hidden=t=='casa'};
 function volta(){ctl?.abort();ctl=null;paraMic();cala();P=null;telas('casa');casa();scrollTo(0,0)}
 $('sair').onclick=volta;
-function briefing(i){
- ctl?.abort();ctl=null;cala();P=null;const f=FASES[i];telas('folha');
- $('folha').innerHTML=`<div class="painel"><div class="lado">${rosto(f.c)}<h2>${esc(f.c.n)}</h2><p>${esc(f.c.d)}</p></div><div class="txt"><p>Fase ${i+1} de ${FASES.length}, cerca de ${f.min} min</p><h1>${esc(f.t)}</h1><p><b>Dica do Sr. Desc:</b> ${esc(f.dica)}</p><ul>${f.p.map(p=>`<li>${esc(p.meta)}</li>`).join('')}</ul><div class="acoes"><button class="btn esc" id="vai">Assumir a conversa</button><button class="btn vaz" id="nao">Voltar à trilha</button></div></div></div>`;
- $('vai').onclick=()=>comeca(i);$('nao').onclick=volta;$('folha').scrollTop=0;
+function briefing(i,sf){
+ ctl?.abort();ctl=null;cala();P=null;const f=i<0?sf||surpresa():FASES[i];carrega(f.id);carrega('pausa');telas('folha');
+ $('folha').innerHTML=`<div class="painel"><div class="lado">${rosto(f.c)}<h2>${esc(f.c.n)}</h2><p>${esc(f.c.d)}</p></div><div class="txt"><p>${i<0?'Treino livre':`Fase ${i+1} de ${FASES.length}`}, cerca de ${f.min} min</p><h1>${esc(f.t)}</h1><p><b>Dica do Sr. Desc:</b> ${esc(f.dica)}</p><ul>${f.p.map(p=>`<li>${esc(p.meta)}</li>`).join('')}</ul><div class="acoes"><button class="btn esc" id="vai">Assumir a conversa</button><button class="btn vaz" id="nao">Voltar à trilha</button></div></div></div>`;
+ $('vai').onclick=()=>comeca(i,f);$('nao').onclick=volta;$('folha').scrollTop=0;
 }
-function comeca(i){
- const f=FASES[i];P={i,k:0,conf:60,erros:0,tent:0,notas:[],miss:[],coach:null,opcoes:false,ord:sorteia(),ocup:false,
-  log:[...(f.pre?[{q:'auto',t:f.pre}]:[]),{q:f.p[0].sis?'sis':'cli',t:f.p[0].cli}]};
- $('msg').value='';telas('conversa');tudo();guarda();if(!f.p[0].sis)ouve(P.log.length-1);
+function comeca(i,f){
+ P={i,f:i<0?f:null,k:0,conf:60,erros:0,tent:0,notas:[],miss:[],coach:null,opcoes:false,ord:sorteia(),ocup:false,
+  log:[...(f.c.antiga?[]:[{q:'robo',t:''}]),...(f.pre?[{q:'auto',t:f.pre}]:[]),{q:f.p[0].sis?'sis':'cli',t:f.p[0].cli,a:f.id+'-0-c'}]};
+ $('msg').value='';telas('conversa');tudo();guarda();ouveUltima();
 }
 const sorteia=()=>[0,1,2].sort(()=>Math.random()-.5);
 const guarda=()=>window.claude?.hot?.snapshot?.(()=>P?{P:{...P,ocup:false},m:$('msg').value}:{});
-const ouve=n=>fala(P.log[n].t,F().c.v,$('log').querySelector(`[data-n="${n}"]`));
+const ouve=async(n,forca)=>{const m=P.log[n],meu=P,r=await fala(m.t,m.q=='sis'?'coach':F().c.v,$('log').querySelector(`[data-n="${n}"]`),m.a,forca);if(r=='falhou'&&m.a&&P===meu&&!P.ocup)status('O som não abriu. Toque no áudio para ouvir.',1);return r};
+const ouveUltima=()=>{for(let n=P.log.length-1;n>=0;n--)if(P.log[n].q=='cli'||P.log[n].q=='sis')return ouve(n)};
+/* correção: qual = 'e' só o erro, 'm' só a sugestão, vazio = os dois em sequência */
+async function ouveCoach(qual,forca){
+ const c=P.coach,meu=P,b=q=>$('coach').querySelector(`[data-c="${q}"]`);let r='ok';
+ if(qual!='m')r=await fala('Pausa! '+c.porque,'coach',b('e'),c.ae,forca);
+ if(r=='falhou'&&!c.ae){vozViva=false;c.ae='pausa';r=await fala('','coach',b('e'),'pausa',forca)}
+ if(r=='parou'||P!==meu||P.coach!==c||qual=='e')return r;
+ if(!vozViva&&!c.am)trocaSugestao(c);
+ r=await fala('Um bom caminho: '+c.melhor,'coach',b('m'),c.am,forca);
+ if(r=='falhou'&&!c.am&&P===meu&&P.coach===c){vozViva=false;trocaSugestao(c);r=await fala('','coach',b('m'),c.am,forca)}
+ if(r=='falhou'&&P===meu)status('O som não abriu. Toque em Ouvir correção.',1);
+ return r}
+function trocaSugestao(c){const p=F().p[P.k];c.melhor=p.ok;c.am=F().id+'-'+P.k+'-m';P.miss.at(-1).m=p.ok;const e=$('coach').querySelector('.melhor span');if(e)e.textContent=p.ok}
 const usaOp=()=>ia===null||P.opcoes;
 function tudo(){ficha();logs();coach();barra()}
 function ficha(){
@@ -100,14 +126,17 @@ function ficha(){
  $('ficha').innerHTML=`${rosto(c)}<h2>${esc(c.n)}</h2><div class="conf ${P.conf<35?'baixa':''}">Confiança do cliente: ${P.conf}%<i><u style="width:${P.conf}%"></u></i></div><p class="d">${esc(c.d)}</p>${t?`<dl><dt>Curso</dt><dd>${esc(t[0])}</dd><dt>Faculdade</dt><dd>${esc(t[1])}</dd><dt>Trabalho</dt><dd>${esc(t[2])}</dd><dt>Prazo</dt><dd>${esc(t[3])}</dd></dl>`:''}<ul class="metas">${F().p.map((p,i)=>`<li class="${i<P.k?'f':i==P.k?'a':''}"><span>${i<P.k?'✓':i==P.k?'➜':'•'}</span>${i<=P.k?esc(p.meta):'Próximo objetivo'}</li>`).join('')}</ul>`;
 }
 const onda=n=>[...Array(22)].map((_,i)=>`<i style="height:${28+Math.abs(Math.sin(i*1.7+n)*68)|0}%"></i>`).join('');
+const triagem=()=>{const c=F().c,r=[['Qual é o seu nome?',c.n.replace(/^(Dona|Seu) /,'')],['Qual curso você faz?',c.tri[0]],['Em qual faculdade?',c.tri[1]],['Qual trabalho você precisa?',c.tri[2]],['Qual é o prazo?',c.tri[3]]];return `<div class="robo"><b>Triagem do robô</b><dl>${r.map(([p,x])=>`<dt>${p}</dt><dd>${esc(x)}</dd>`).join('')}</dl></div>`};
 function logs(){
- $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}</div>`:m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
+ $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}</div>`:m.q=='robo'?triagem():m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div data-n="${n}" class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
  $('log').scrollTop=1e6;
 }
-$('log').onclick=e=>{const b=e.target.closest('[data-ouve]');if(b&&P)ouve(+b.dataset.ouve)};
+$('log').onclick=e=>{const b=e.target.closest('[data-ouve]');if(b&&P)ouve(+b.dataset.ouve,true)};
+$('coach').onclick=e=>{const b=e.target.closest('[data-c]');if(b&&P?.coach)ouveCoach(b.dataset.c,true)};
+const PLAY='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>';
 function coach(){
  const c=P.coach;$('coach').hidden=!c;if(!c)return;
- $('coach').innerHTML=`<img src="sr-desc.jpg" alt="Sr. Desc"><div><h3>Pausa! Vamos corrigir</h3><p>${esc(c.porque)}</p><p class="melhor"><b>Um bom caminho:</b> ${esc(c.melhor)}</p></div>`;
+ $('coach').innerHTML=`<img src="sr-desc.jpg" alt="Sr. Desc"><div><h3>Pausa! Vamos corrigir</h3><p>${esc(c.porque)}</p><p class="melhor"><b>Um bom caminho:</b> <span>${esc(c.melhor)}</span></p><div class="acoes ouvir"><button data-c="e">${PLAY}Ouvir correção</button><button data-c="m">${PLAY}Ouvir sugestão</button></div></div>`;
  $('coach').scrollTop=0;$('log').scrollTop=1e6;
 }
 function status(t,mau){$('st').textContent=t;$('st').className=mau?'m':''}
@@ -121,8 +150,10 @@ $('msg').oninput=()=>{conta();guarda()};
 $('msg').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('envia').click()}};
 $('envia').onclick=async()=>{if(!P||P.ocup)return;if(ouvindo)await paraMic();const t=$('msg').value.trim();if(t)responde(t)};
 $('ops').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||!P||P.ocup)return;const p=F().p[P.k],o=+b.dataset.o,l=[p.ok,p.no[0][0],p.no[1][0]];
- resolve(l[o],o==0?{acertou:true,nota:10,cliente:F().p[P.k+1]?.cli||F().end}:{acertou:false,nota:2,porque:p.no[o-1][1],melhor:p.ok})};
+ const id=F().id+'-'+P.k+'-';
+ resolve(l[o],o==0?{acertou:true,nota:10,...seguinte()}:{acertou:false,nota:2,porque:p.no[o-1][1],melhor:p.ok,ae:id+'e'+o,am:id+'m'})};
 
+const seguinte=(k=P.k+1)=>F().p[k]?{cliente:F().p[k].cli,a:F().id+'-'+k+'-c'}:{cliente:F().end,a:F().id+'-f'};
 /* microfone */
 let dit=null,ouvindo=false,base='',manda=false;
 function paraMic(){manda=false;return dit&&ouvindo?Promise.resolve(dit.stop()).catch(()=>{}):Promise.resolve()}
@@ -148,7 +179,7 @@ ${manual}
 CLIENTE: ${f.c.n}. ${f.c.d}${f.c.tri?` Triagem do robô: curso ${f.c.tri[0]}, faculdade ${f.c.tri[1]}, trabalho ${f.c.tri[2]}, prazo ${f.c.tri[3]}.`:''}
 FASE: ${f.t}. ${f.dica}
 CONVERSA ATÉ AQUI:
-${P.log.filter(m=>!m.x).map(m=>({cli:'Cliente',eu:'Atendente',auto:'Mensagem automática',sis:'Situação'})[m.q]+': '+m.t).join('\n')}
+${P.log.filter(m=>!m.x&&m.q!='robo').map(m=>({cli:'Cliente',eu:'Atendente',auto:'Mensagem automática',sis:'Situação'})[m.q]+': '+m.t).join('\n')}
 
 OBJETIVO DESTA RESPOSTA: ${p.meta}
 EXEMPLO DE BOA RESPOSTA (só referência, outras formas valem): ${p.ok}
@@ -187,26 +218,29 @@ async function resolve(t,r){
  const meu=P,f=F(),p=f.p[P.k];cala();P.ocup=false;$('msg').value='';base='';
  if(!r.acertou){
   P.log.push({q:'eu',t,x:1});P.erros++;P.tent++;P.conf=Math.max(0,P.conf-20);
-  P.coach={porque:String(r.porque),melhor:String(r.melhor||p.ok)};P.miss.push({t,m:P.coach.melhor});P.ord=sorteia();
+  P.coach={porque:String(r.porque),melhor:String(r.melhor||p.ok),ae:r.ae,am:r.am||(r.melhor?undefined:f.id+'-'+P.k+'-m')};P.miss.push({t,m:P.coach.melhor});P.ord=sorteia();
   toque(false);tudo();guarda();
-  await fala(`Pausa! ${P.coach.porque} Um bom caminho: ${P.coach.melhor}`,'coach');
+  await ouveCoach();
   if(P===meu&&P.conf<=0)resultado(false);return}
+ if(!r.a&&!vozViva)Object.assign(r,seguinte());
  const nota=Math.max(5,Math.min(10,+r.nota||8));P.notas.push(nota*10*[1,.7,.5][Math.min(2,P.tent)]);
  P.log.push({q:'eu',t});P.conf=Math.min(100,P.conf+(P.tent?8:16));P.tent=0;P.coach=null;P.k++;P.ord=sorteia();
- P.log.push({q:'cli',t:String(r.cliente)});toque(true);
+ P.log.push({q:'cli',t:String(r.cliente),a:r.a});toque(true);
  const acabou=P.k>=f.p.length;if(acabou){P.ocup=true;ficha();logs();coach();status('Fase concluída');$('ops').innerHTML=''}else{tudo();guarda()}
- await ouve(P.log.length-1);
+ const ult=P.log.length-1;let s=await ouve(ult);
+ if(s=='falhou'&&!P?.log[ult]?.a&&P===meu){vozViva=false;Object.assign(P.log[ult],(({cliente,a})=>({t:cliente,a}))(seguinte(P.k)));logs();await ouve(ult)}
  if(P===meu&&acabou)setTimeout(()=>{if(P===meu)resultado(true)},mudo?1800:500);
 }
 function resultado(venceu){
  const i=P.i,f=F(),n=venceu?Math.round(P.notas.reduce((a,b)=>a+b,0)/f.p.length):0,s=P.erros==0?3:P.erros<=2?2:1,miss=P.miss;
- if(venceu){const a=G.f[f.id];G.f[f.id]={s:Math.max(s,a?.s||0),n:Math.max(n,a?.n||0),e:P.erros};const h=hoje();if(!G.dias.includes(h))G.dias.push(h);salva()}
+ if(venceu){if(i>=0){const a=G.f[f.id];G.f[f.id]={s:Math.max(s,a?.s||0),n:Math.max(n,a?.n||0),e:P.erros}}const h=hoje();if(!G.dias.includes(h))G.dias.push(h);salva()}
  cala();P=null;window.claude?.hot?.snapshot?.(()=>({}));telas('folha');
  const ult=i==FASES.length-1;
- $('folha').innerHTML=`<div class="painel"><div class="lado"><img src="sr-desc.jpg" alt="Sr. Desc">${venceu?`<div class="grande" aria-label="${s} de 3 estrelas" style="color:var(--ouro)">${estrelas(s)}</div><h2>${n} pontos</h2>`:`<h2>${esc(f.c.n)} parou de responder</h2>`}</div><div class="txt"><h1>${venceu?(ult?'Você venceu a trilha inteira':esc(f.c.n)+' confiou em você'):'A confiança chegou a zero'}</h1><p>${venceu?(miss.length?'Releia o que o Sr. Desc corrigiu e use na próxima conversa de verdade.':'Nenhuma correção. Leve esse mesmo cuidado para o próximo cliente.'):'Acontece no treino para não acontecer com cliente. Leia as correções e tente outra vez.'}</p>${miss.length?`<ul>${miss.map(m=>`<li><s>${esc(m.t)}</s><br><b>Melhor assim:</b> ${esc(m.m)}</li>`).join('')}</ul>`:''}<div class="acoes">${venceu&&!ult?'<button class="btn esc" id="seg">Próxima fase</button>':''}<button class="btn ${venceu&&!ult?'vaz':'esc'}" id="rep">Repetir a fase</button><button class="btn vaz" id="tri">Ver a trilha</button></div></div></div>`;
- $('folha').scrollTop=0;if($('seg'))$('seg').onclick=()=>briefing(i+1);$('rep').onclick=()=>briefing(i);$('tri').onclick=volta;
+ $('folha').innerHTML=`<div class="painel"><div class="lado"><img src="sr-desc.jpg" alt="Sr. Desc">${venceu?`<div class="grande" aria-label="${s} de 3 estrelas" style="color:var(--ouro)">${estrelas(s)}</div><h2>${n} pontos</h2>`:`<h2>${esc(f.c.n)} parou de responder</h2>`}</div><div class="txt"><h1>${venceu?(ult?'Você venceu a trilha inteira':esc(f.c.n)+' confiou em você'):'A confiança chegou a zero'}</h1><p>${venceu?(miss.length?'Releia o que o Sr. Desc corrigiu e use na próxima conversa de verdade.':'Nenhuma correção. Leve esse mesmo cuidado para o próximo cliente.'):'Acontece no treino para não acontecer com cliente. Leia as correções e tente outra vez.'}</p>${miss.length?`<ul>${miss.map(m=>`<li><s>${esc(m.t)}</s><br><b>Melhor assim:</b> ${esc(m.m)}</li>`).join('')}</ul>`:''}<div class="acoes">${venceu&&!ult?`<button class="btn esc" id="seg">${i<0?'Outro cliente surpresa':'Próxima fase'}</button>`:''}<button class="btn ${venceu&&!ult?'vaz':'esc'}" id="rep">Repetir a fase</button><button class="btn vaz" id="tri">Ver a trilha</button></div></div></div>`;
+ $('folha').scrollTop=0;if($('seg'))$('seg').onclick=()=>briefing(i<0?-1:i+1);$('rep').onclick=()=>briefing(i,f);$('tri').onclick=volta;
 }
 $('trilha').onclick=e=>{const b=e.target.closest('.fase');if(b&&!b.disabled)briefing(+b.dataset.i)};
+$('surp').onclick=()=>briefing(-1);
 $('continuar').onclick=()=>briefing(proxima());
 
 /* ligações com o Claude */
@@ -226,6 +260,6 @@ usa('dictation').then(d=>{if(d)ligaMic(d)});
   rank()},()=>{$('rkmsg').textContent='Não consegui carregar o ranking agora.'});
 })();
 casa();
-const inicia=d=>{const s=d?.P;if(s&&FASES[s.i]&&s.k<FASES[s.i].p.length){P=s;telas('conversa');$('msg').value=d.m||'';tudo();guarda()}};
+const inicia=d=>{const s=d?.P;const sf=s&&(s.f||FASES[s.i]);if(sf&&s.k<sf.p.length){carrega(sf.id);carrega('pausa');P=s;telas('conversa');$('msg').value=d.m||'';tudo();guarda()}};
 window.claude?.hot?.ready?window.claude.hot.ready(inicia):inicia(window.claude?.hot?.data);
 }

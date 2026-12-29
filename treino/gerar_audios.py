@@ -1,0 +1,49 @@
+"""Grava em audio/ todas as falas fixas de fases.js. Rode de novo sempre que mudar um texto.
+Uso: python gerar_audios.py kokoro-v1.0.onnx voices.bin   (requer kokoro-onnx, soundfile, node e ffmpeg)
+Nomes: <fase>-<passo>-c cliente | e1, e2 correções | m sugestão | <fase>-f fala de encerramento"""
+import json,re,subprocess,sys,os
+from multiprocessing import Pool
+AQUI=os.path.dirname(os.path.abspath(__file__))
+SR=('pm_santa',.98,1.06)
+VOZ={'Camila':('pf_dora',1.03,1),'Renata':('pf_dora',.97,.98),'Rogério':('pm_alex',.95,1.05),'Jéssica':('pf_dora',1.08,1.15),'Lucas':('pm_alex',1.07,1),
+'Fábio':('pm_alex',1,1.05),'Patrícia':('pf_dora',.99,1.08),'Seu Antônio':('pm_alex',.88,.92),'Diego':('pm_alex',1.05,1.1),'Bruna':('pf_dora',1.05,1.05),
+'Marcelo':('pm_alex',.92,1.05),'Aline':('pf_dora',1.01,.98),'Wesley':('pm_alex',.97,.98),'Tatiane':('pf_dora',.96,1.03),'Larissa':('pf_dora',1.06,1),
+'Théo':('pm_alex',1.09,1.08),'Vanessa':('pf_dora',1,1.14),'Dona Sônia':('pf_dora',.9,.97)}
+def fala(t):
+    t=re.sub(r'R\$ ?(\d+)',r'\1 reais',t)
+    for a,b in [('CopySpider','Cópi Ispáider'),('WhatsApp','uótsap'),('Thayse','Taíse'),('Théo','Téo'),('2x','duas vezes'),('2 vezes','duas vezes'),('duas entregas','duas entregas'),('2 entregas','duas entregas'),('Pix','píquis'),('(a)',''),('“',''),('”',''),('"','')]:t=t.replace(a,b)
+    return t
+def lista():
+    f=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/fases.js',encoding='utf8').read()+';console.log(JSON.stringify([...FASES,SURPRESA]))']))
+    r=[('pausa','Pausa! Essa resposta ainda não chegou lá. Leia a correção na tela e ouça um bom caminho.',SR)]
+    for x in f:
+        v=VOZ.get(x['c']['n'],('pf_dora',1.01,1.04))
+        for k,p in enumerate(x['p']):
+            b=f"{x['id']}-{k}-"
+            r+=[(b+'c',p['cli'],SR if p.get('sis') else v),(b+'e1','Pausa! '+p['no'][0][1],SR),(b+'e2','Pausa! '+p['no'][1][1],SR),(b+'m','Um bom caminho: '+p['ok'],SR)]
+        r.append((x['id']+'-f',x['end'],v))
+    return r
+def abre(m,v):
+    global K
+    import onnxruntime as o
+    from kokoro_onnx import Kokoro
+    s=o.SessionOptions();s.intra_op_num_threads=1
+    K=Kokoro.from_session(o.InferenceSession(m,s,providers=['CPUExecutionProvider']),v)
+def grava(i):
+    n,t,(v,tom,vel)=i
+    a,r=K.create(fala(t),voice=v,speed=vel,lang='pt-br')
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(r),'-ac','1','-i','-','-af',f'asetrate={int(r*tom)},aresample={r},atempo={1/tom:.4f},loudnorm=I=-17:TP=-2,aresample=24000','-b:a','48k',f'{AQUI}/audio/{n}.mp3'],input=a.astype('float32').tobytes(),check=True)
+    return n
+def empacota():
+    # um JSON por fase, com os mp3 em base64: o jogo carrega tudo antes de a conversa abrir
+    import base64
+    por={}
+    for n,_,_ in lista():
+        por.setdefault(n.split('-')[0],{})[n]=base64.b64encode(open(f'{AQUI}/audio/{n}.mp3','rb').read()).decode()
+    for k,d in por.items():json.dump(d,open(f'{AQUI}/audio/{k}.json','w'))
+if __name__=='__main__':
+    l=lista();l=[i for i in l if not sys.argv[3:] or i[0].startswith(tuple(sys.argv[3:]))]
+    with Pool(4,abre,sys.argv[1:3]) as p:
+        for k,_ in enumerate(p.imap_unordered(grava,l),1):
+            if k%40==0:print(k,'de',len(l),flush=True)
+    empacota();print('pronto',len(l))
