@@ -145,7 +145,7 @@ function ficha(){
 const onda=n=>[...Array(22)].map((_,i)=>`<i style="height:${28+Math.abs(Math.sin(i*1.7+n)*68)|0}%"></i>`).join('');
 const triagem=()=>{const c=F().c,r=[['Qual é o seu nome?',c.n.replace(/^(Dona|Seu) /,'')],['Qual curso você faz?',c.tri[0]],['Em qual faculdade?',c.tri[1]],['Qual trabalho você precisa?',c.tri[2]],['Qual é a data de entrega?',c.tri[3]],['Qual é a sua maior dificuldade?',c.tri[4]||'Tempo']];return `<div class="robo"><b>Início da conversa</b><small>O robô perguntou. O cliente acha que fala com você desde o começo.</small><dl>${r.map(([p,x])=>`<dt>${p}</dt><dd>${esc(x)}</dd>`).join('')}</dl></div>`};
 function logs(){
- $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}${m.arq?`<div class="arq"><b>${esc(m.arq[0])}</b><small>${esc(m.arq[1])}</small></div>`:''}</div>`:m.q=='orc'?`<div class="b eu orc"><small>Orçamento enviado</small>${esc(m.t)}</div>`:m.q=='elogio'?`<div data-n="${n}" class="elogio"><img src="sr-desc.jpg" alt="Sr. Desc"><div><b>Muito bem!</b> ${esc(m.t)}${m.d?`<p><b>Para ficar ainda melhor:</b> ${esc(m.d)}</p>`:''}${m.i?`<p><b>Aqui também cabe o áudio:</b> ${esc(m.i)}</p>`:''}</div></div>`:m.au?`<div data-n="${n}" class="b eu ${m.x?'x':''}"><small class="bibn">Áudio da biblioteca</small><b>${esc(m.au)}</b>${m.x?'':`<details><summary>Ver o texto do áudio</summary>${esc(BIB.find(b=>b.n==m.au).t)}</details>`}</div>`:m.q=='robo'?triagem():m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div data-n="${n}" class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
+ $('log').innerHTML=P.log.map((m,n)=>m.q=='cli'?`<div class="b" data-n="${n}"><button class="aud" data-ouve="${n}" aria-label="Ouvir áudio de novo"><b><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></b><span>${onda(n)}</span></button>${esc(m.t)}${m.arq?`<div class="arq"><b>${esc(m.arq[0])}</b><small>${esc(m.arq[1])}</small></div>`:''}</div>`:m.q=='orc'?`<div class="b eu orc"><small>Orçamento enviado</small>${esc(m.t)}</div>`:m.rot?`<div data-n="${n}" class="b eu orc ${m.x?'x':''}"><small>${esc(m.rot)}</small>${esc(m.t)}</div>`:m.q=='elogio'?`<div data-n="${n}" class="elogio"><img src="sr-desc.jpg" alt="Sr. Desc"><div><b>Muito bem!</b> ${esc(m.t)}${m.d?`<p><b>Para ficar ainda melhor:</b> ${esc(m.d)}</p>`:''}${m.i?`<p><b>Aqui também cabe o áudio:</b> ${esc(m.i)}</p>`:''}</div></div>`:m.au?`<div data-n="${n}" class="b eu ${m.x?'x':''}"><small class="bibn">Áudio da biblioteca</small><b>${esc(m.au)}</b>${m.x?'':`<details><summary>Ver o texto do áudio</summary>${esc(BIB.find(b=>b.n==m.au).t)}</details>`}</div>`:m.q=='robo'?triagem():m.q=='auto'?`<div class="b auto"><small>Follow-up automático</small>${esc(m.t)}</div>`:`<div data-n="${n}" class="b ${m.q=='sis'?'sis':'eu'} ${m.x?'x':''}">${esc(m.t)}</div>`).join('');
  $('log').scrollTop=1e6;
 }
 $('log').onclick=e=>{const b=e.target.closest('[data-ouve]');if(b&&P)ouve(+b.dataset.ouve,true)};
@@ -159,7 +159,7 @@ function coach(){
 function status(t,mau){$('st').textContent=t;$('st').className=mau?'m':''}
 function barra(){
  const tem=P.k<F().p.length&&!P.coach&&!P.ocup;$('guia').hidden=!tem;if(tem)$('guiatx').textContent=orienta();
- const op=usaOp();$('escreve').hidden=op;$('ops').hidden=!op;$('mic').hidden=!dit;$('envia').disabled=P.ocup;$('abib').disabled=P.ocup;if(P.ocup)abreBib(false);$('mic').disabled=P.ocup;
+ const op=usaOp();$('escreve').hidden=op;$('ops').hidden=!op;$('mic').hidden=!dit;$('envia').disabled=P.ocup;for(const b of ['abib','borc','bgar'])$(b).disabled=P.ocup;$('borc').classList.toggle('hora',!P.ocup&&!!ORCA[F().id+'-'+P.k]);if(P.ocup)abreBib(false);$('mic').disabled=P.ocup;
  if(op){const p=F().p[P.k],l=[[p.ok],...p.no];$('ops').innerHTML=P.ord.map(o=>`<button data-o="${o}" ${P.ocup?'disabled':''}>${esc(l[o][0])}</button>`).join('')}
  status(P.ocup?F().c.n+' está ouvindo...':op?(P.coach?'Escolha de novo a sua resposta':'Escolha a melhor resposta'):P.coach?'Agora é sua vez: responda de novo com suas palavras':dit?'Grave um áudio ou escreva':'Escreva ou use o microfone do teclado para falar');conta();
 }
@@ -172,8 +172,52 @@ $('ops').onclick=e=>{const b=e.target.closest('[data-o]');if(!b||!P||P.ocup)retu
  resolve(l[o],o==0?{acertou:true,nota:10,...seguinte()}:{acertou:false,nota:2,porque:p.no[o-1][1],melhor:p.ok,ae:id+'e'+o,am:id+'m'})};
 
 const seguinte=(k=P.k+1)=>F().p[k]?{cliente:F().p[k].cli,a:F().id+'-'+k+'-c'}:{cliente:F().end,a:F().id+'-f'};
+/* orçamento e garantias por escrito */
+const dois=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+dois(d.getMonth()+1)+'-'+dois(d.getDate()),dm=v=>v?v.slice(8)+'/'+v.slice(5,7):'';
+const mais=(v,n)=>{if(!v)return '';const d=new Date(v+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const prox=t=>{const [d,m]=t.split('/').map(Number),h=new Date();let x=new Date(h.getFullYear(),m-1,d,12);if(iso(x)<iso(h))x=new Date(h.getFullYear()+1,m-1,d,12);return iso(x)};
+const prazoDe=p=>typeof p=='number'?mais(iso(new Date()),p):p?prox(p):'';
+const real=n=>'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const precoDe=(tipo,pag,campo)=>{const v=TABELA[tipo]?.[1][pag];return v?campo?Math.round(v*1.3):v:''};
+function textoOrc(o){
+ const n=+o.n||1,l=['TIPO DE TRABALHO: '+o.tipo,'TEMA: '+o.tema,'CURSO: '+o.curso,'UNIVERSIDADE: '+o.uni,...(o.pag?['Nº de Páginas (Elementos textuais): '+o.pag]:[]),'DATA DA ENTREGA: '+dm(o.entrega),''];
+ if(n==1)l.push('VALOR: '+(o.valor?real(o.valor):''));
+ else{const nome=n==2?['Metade','Concluído']:['1/3 do trabalho','2/3 do trabalho','Concluído'];l.push('VALOR TOTAL: '+(o.valor?real(o.valor):''));nome.forEach((x,i)=>l.push((i+1)+'ª ENTREGA - '+x+' - 💵 '+(o.valor?real(o.valor/n):'R$'),'Data: '+dm(mais(o.entrega,-10*(n-1-i)))))}
+ if(o.tipo=='Formatação de trabalho')l.push('','A formatação de trabalhos é o ajuste do conteúdo conforme normas específicas, como margens, fonte, espaçamento e citações, para atender aos requisitos acadêmicos.');
+ l.push('',GARANTIAS);if(+o.valor>300)l.push('',BRINDE);l.push('',FECHO);return l.join('\n')}
+const orcDe=(f,k)=>{const o=ORCA[f.id+'-'+k];if(!o)return null;const z=prazoDe(o.prazo);return {...o,curso:f.c.tri[0],uni:f.c.tri[1],prazo:z,entrega:mais(z,-7),valor:precoDe(o.tipo,o.pag),n:o.n||1}};
+const D=$('dlg'),CO=['tipo','tema','curso','uni','pag','prazo','entrega','n','valor'];let modoD='orc';
+$('o-tipo').innerHTML=Object.keys(TABELA).map(t=>`<option>${t}</option>`).join('');
+const leOrc=()=>Object.fromEntries(CO.map(c=>[c,$('o-'+c).value.trim()]));
+function refaz(){const o=leOrc();$('o-txt').value=textoOrc(o);$('o-aviso').textContent=o.valor?(+o.n>1?'Cada entrega: '+real(o.valor/o.n)+', com 10 dias entre elas.':''):'Sem valor na tabela para este trabalho. Confirme com a gestora e preencha.'}
+$('o-form').oninput=e=>{const c=e.target.id.slice(2);
+ if(c=='tipo')$('o-pag').value=TABELA[$('o-tipo').value][0];
+ if(['tipo','pag','campo'].includes(c)){$('o-valor').value=precoDe($('o-tipo').value,$('o-pag').value,$('o-campo').checked);if(c=='campo')$('o-n').value=$('o-campo').checked?3:1}
+ if(c=='prazo')$('o-entrega').value=mais($('o-prazo').value,-7);refaz()};
+function abreDlg(m){modoD=m;cala();const orc=m=='orc',f=P&&F(),k=f&&f.id+'-'+P.k;$('o-form').hidden=!orc;$('o-tit').textContent=orc?'Montar orçamento':'Garantias por escrito';$('o-envia').hidden=!P;$('o-copia').textContent='Copiar texto';$('o-copia').className=P?'btn vaz':'btn esc';$('o-aviso').textContent='';
+ if(!orc)$('o-txt').value=GARANTIAS;
+ else{let o=f&&orcDe(f,P.k);if(!o){const t=f?.c.tri,tp=t&&(TABELA[t[2]]?t[2]:'Artigo científico')||'Artigo científico',pg=TABELA[tp][0];o={tipo:tp,tema:'',curso:t?.[0]||'',uni:t?.[1]||'',pag:pg,prazo:'',entrega:'',n:1,valor:precoDe(tp,pg)}}
+  $('o-campo').checked=false;for(const c of CO)$('o-'+c).value=o[c]??'';refaz()}
+ D.showModal();$('o-corpo').scrollTop=0}
+$('borc').onclick=()=>{if(P&&!P.ocup)abreDlg('orc')};$('bgar').onclick=()=>{if(P&&!P.ocup)abreDlg('gar')};
+$('casaorc').onclick=()=>abreDlg('orc');$('casagar').onclick=()=>abreDlg('gar');$('o-fecha').onclick=()=>D.close();
+$('o-copia').onclick=async()=>{try{await navigator.clipboard.writeText($('o-txt').value);$('o-copia').textContent='Copiado'}catch{$('o-txt').select();$('o-copia').textContent='Selecionado, agora copie'}};
+/* confere o texto final, porque a vendedora pode ter editado */
+function confereOrc(t){
+ const f=F(),e=orcDe(f,P.k);if(!e)return 'cedo';
+ const v=[...t.matchAll(/R\$\s*([\d.]+(?:,\d{2})?)/g)].map(m=>+m[1].replace(/\./g,'').replace(',','.')),n=Math.max(1,(t.match(/ª ENTREGA/g)||[]).length),parte=Math.round(e.valor/n*100)/100;
+ if(!v.includes(e.valor)||v.some(x=>x!=e.valor&&Math.abs(x-parte)>.01))return 'valor';
+ if(e.n>n)return 'divide';
+ const l=t.split('\n'),pega=r=>l.filter(x=>r.test(x)).map(x=>x.match(/(\d{1,2})\/(\d{1,2})/)?.[0]),fim=pega(/^DATA DA ENTREGA/i),pt=pega(/^Data:/);
+ const ds=[...pt,...(pt.length?[]:fim)];if(!ds.length||[...ds,...fim].some(x=>!x))return 'data';const q=ds.map(prox);
+ if([...q,...fim.map(prox)].some(x=>x>e.entrega)||q.some((x,i)=>i&&x<mais(q[i-1],10)))return 'data';
+ return 'ok'}
+$('o-envia').onclick=()=>{const t=$('o-txt').value.trim();if(!P||P.ocup||!t)return;D.close();paraMic();abreBib(false);
+ const orc=modoD=='orc',p=F().p[P.k],id=F().id+'-'+P.k+'-',c=orc?confereOrc(t):indica()?.includes('Garantias')||id=='pensar-1-'?'gar':'gcedo',base={rot:orc?'Orçamento enviado':'Garantias por escrito'};
+ if(c=='ok'||c=='gar'){const d=c=='ok'&&!/Pagamento somente no dia da entrega/i.test(t)?'Mantenha as garantias por escrito, elas tiram o medo de pagar.':'';resolve(t,{...base,acertou:true,nota:10,elogio:FALAS_ORC[c],ea:'elogio-'+c,detalhe:d,...seguinte()})}
+ else resolve(t,{...base,acertou:false,nota:2,porque:FALAS_ORC[c],ae:'elogio-'+c,melhor:p.ok,am:id+'m',...(['valor','data','divide'].includes(c)?{orientacao:'Abra o orçamento de novo e revise só esse ponto. O resto já está pronto.',ao:'elogio-revise'}:{})})};
 /* enviar áudio da biblioteca no lugar do texto */
-function abreBib(v){$('audios').hidden=!v;$('abib').parentNode.classList.toggle('bib',v);$('abib').textContent=v?'Voltar às respostas':'Enviar áudio da biblioteca';$('abib').setAttribute('aria-expanded',v)}
+function abreBib(v){$('audios').hidden=!v;$('abib').closest('.barra').classList.toggle('bib',v);$('abib').textContent=v?'Voltar às respostas':'Enviar áudio';$('abib').setAttribute('aria-expanded',v)}
 $('audios').innerHTML=BIB.map(b=>`<button data-au="${esc(b.n)}">${esc(b.n)}</button>`).join('');
 $('abib').onclick=()=>abreBib($('audios').hidden);
 $('audios').onclick=e=>{const b=e.target.closest('[data-au]');if(!b||!P||P.ocup)return;abreBib(false);paraMic();
@@ -263,15 +307,15 @@ async function responde(t){
 async function resolve(t,r){
  const meu=P,f=F(),p=f.p[P.k];cala();P.ocup=false;$('msg').value='';base='';
  if(!r.acertou){
-  P.log.push({q:'eu',t,x:1,au:r.au});P.erros++;P.tent++;P.conf=Math.max(0,P.conf-20);
-  P.coach={ver:P.tent>1,orienta:String(r.orientacao||orienta()),ao:r.orientacao?undefined:f.id+'-'+P.k+'-d',porque:String(r.porque),motivo:String(r.motivo||p.pq),aq:r.motivo?undefined:f.id+'-'+P.k+'-q',melhor:String(r.melhor||p.ok),ae:r.ae,am:r.am||(r.melhor?undefined:f.id+'-'+P.k+'-m')};P.miss.push({t,q:P.coach.motivo,m:P.coach.melhor});P.ord=sorteia();
+  P.log.push({q:'eu',t,x:1,au:r.au,rot:r.rot});P.erros++;P.tent++;P.conf=Math.max(0,P.conf-20);
+  P.coach={ver:P.tent>1,orienta:String(r.orientacao||orienta()),ao:r.ao||(r.orientacao?undefined:f.id+'-'+P.k+'-d'),porque:String(r.porque),motivo:String(r.motivo||p.pq),aq:r.motivo?undefined:f.id+'-'+P.k+'-q',melhor:String(r.melhor||p.ok),ae:r.ae,am:r.am||(r.melhor?undefined:f.id+'-'+P.k+'-m')};P.miss.push({t:r.rot||t,q:P.coach.motivo,m:P.coach.melhor});P.ord=sorteia();
   toque(false);tudo();guarda();
   await ouveCoach();
   if(P===meu&&P.conf<=0)resultado(false);return}
  if(!r.a&&!vozViva)Object.assign(r,seguinte());
  const nota=Math.max(5,Math.min(10,+r.nota||8));P.notas.push(nota*10*[1,.7,.5][Math.min(2,P.tent)]);
- const ind=indica(),base0=f.id+'-'+P.k+'-q',el={q:'elogio',t:String(r.elogio||p.pq),d:String(r.detalhe||''),i:ind&&!r.au?ind[0]:'',a:r.elogio?undefined:base0,n:1+Math.random()*4|0};P.log.push({q:'eu',t,au:r.au},el);const nEl=P.log.length-1;P.conf=Math.min(100,P.conf+(P.tent?8:16));P.tent=0;P.coach=null;P.k++;P.ord=sorteia();
- if(p.orc)P.log.push({q:'orc',t:p.orc});
+ const ind=indica(),base0=f.id+'-'+P.k+'-q',el={q:'elogio',t:String(r.elogio||p.pq),d:String(r.detalhe||''),i:ind&&!r.au?ind[0]:'',a:r.ea||(r.elogio?undefined:base0),n:1+Math.random()*4|0};P.log.push({q:'eu',t,au:r.au,rot:r.rot},el);const nEl=P.log.length-1;P.conf=Math.min(100,P.conf+(P.tent?8:16));P.tent=0;P.coach=null;P.k++;P.ord=sorteia();
+ const kc=f.id+'-'+(P.k-1);if(ORCA[kc]?.card&&r.rot!='Orçamento enviado')P.log.push({q:'orc',t:textoOrc(orcDe(f,P.k-1))});
  const pr=f.p[P.k];P.log.push(pr?.sis?{q:'sis',t:pr.cli,a:f.id+'-'+P.k+'-c'}:{q:'cli',t:String(r.cliente),a:r.a,arq:pr?.arq});toque(true);
  const acabou=P.k>=f.p.length;if(acabou){P.ocup=true;ficha();logs();coach();status('Fase concluída');$('guia').hidden=true;$('ops').innerHTML=''}else{tudo();guarda()}
  const ult=P.log.length-1;let s=await ouveElogio(nEl);if(s=='parou'||P!==meu)return acabou&&P===meu?fecha():undefined;s=await ouve(ult);

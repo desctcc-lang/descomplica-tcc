@@ -18,6 +18,8 @@ def lista():
     bib=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/biblioteca.js',encoding='utf8').read()+';console.log(JSON.stringify(BIB.map(b=>b.n)))']))
     r=[(f'bib-{i}','Aqui cabe o áudio '+re.sub(r'\bx\b','ou',n).replace('IA','í á').replace('TCC I','T C C um')+'.',SR) for i,n in enumerate(bib)]
     r+=[(f'elogio-{i}',t,SR) for i,t in enumerate(['Muito bem! Gostei dessa resposta.','Boa! É assim que se atende.','Isso aí! Mandou bem.','Muito bom! Você cuidou do cliente.'],1)]
+    fo=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/orcamento.js',encoding='utf8').read()+';console.log(JSON.stringify(FALAS_ORC))']))
+    r+=[(f'elogio-{k}',('' if k in('ok','gar') else 'Pausa! ')+t,SR) for k,t in fo.items()]+[('elogio-revise','Pense nisto: Abra o orçamento de novo e revise só esse ponto. O resto já está pronto.',SR)]
     ori=json.loads(subprocess.check_output(['node','-e',open(AQUI+'/orientacoes.js',encoding='utf8').read()+';console.log(JSON.stringify(ORIENTA))']))
     r+=[(f'{i}-{k}-d','Pense nisto: '+t,SR) for i,l in ori.items() for k,t in enumerate(l)]
     r+=[('pausa','Pausa! Essa resposta ainda não chegou lá. A correção está na tela.',SR)]
