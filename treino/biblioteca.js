@@ -1,9 +1,9 @@
 // Áudios da biblioteca. n = nome | q = o que o cliente escreve | pq = quando usar | t = texto do áudio
 const BIB=[
-{n:'Garantias',q:'Como eu sei que vocês vão mesmo entregar?',pq:'O cliente quer segurança sobre a entrega. Este áudio explica vídeo, pagamento e correção.',t:'Vou explicar como funcionam as suas garantias em relação ao trabalho. No dia da entrega você vai receber um vídeo e, após a visualização, realiza o pagamento. Se depois de receber o trabalho você precisar de correções, envie para o seu orientador ou tutor e, se ele tiver alguma observação, encaminhe o arquivo para a gente. Vamos analisar a correção e devolver em até 5 dias úteis.\nNão cobramos pelas correções. Só combinamos um valor adicional se o seu tutor ou orientador quiser uma quantidade de páginas maior do que a combinada, por exemplo, aumentar um capítulo. Pode ficar tranquilo, pois nada disso é feito sem antes combinar com você.'},
-{n:'Garantias de estágio',q:'Vou fechar o relatório de estágio. Como funciona a entrega e as assinaturas?',pq:'Estágio tem garantia própria, porque o aluno coleta as assinaturas no local.',t:'Vou explicar as suas garantias em relação ao seu relatório de estágio. O relatório será entregue no dia combinado. Vamos te chamar por um contato específico de entrega de vídeo e você será redirecionado para este chat. Ao visualizar o vídeo, você realiza o pagamento, pega o trabalho e faz o envio para a sua faculdade.\nOs documentos estarão organizados, porém as assinaturas você precisará coletar com os profissionais responsáveis pelo seu estágio, no local onde ele foi realizado.'},
+{n:'Garantias',q:'Como eu sei que vocês vão mesmo entregar?',pq:'Vai antes do orçamento, para o cliente ouvir o valor já seguro. O áudio explica vídeo, pagamento e correção.',t:'Vou explicar como funcionam as suas garantias em relação ao trabalho. No dia da entrega você vai receber um vídeo e, após a visualização, realiza o pagamento. Se depois de receber o trabalho você precisar de correções, envie para o seu orientador ou tutor e, se ele tiver alguma observação, encaminhe o arquivo para a gente. Vamos analisar a correção e devolver em até 5 dias úteis.\nNão cobramos pelas correções. Só combinamos um valor adicional se o seu tutor ou orientador quiser uma quantidade de páginas maior do que a combinada, por exemplo, aumentar um capítulo. Pode ficar tranquilo, pois nada disso é feito sem antes combinar com você.'},
+{n:'Garantias de estágio',q:'Vou fechar o relatório de estágio. Como funciona a entrega e as assinaturas?',pq:'Vai antes do orçamento de estágio. A garantia é própria, porque o aluno coleta as assinaturas no local.',t:'Vou explicar as suas garantias em relação ao seu relatório de estágio. O relatório será entregue no dia combinado. Vamos te chamar por um contato específico de entrega de vídeo e você será redirecionado para este chat. Ao visualizar o vídeo, você realiza o pagamento, pega o trabalho e faz o envio para a sua faculdade.\nOs documentos estarão organizados, porém as assinaturas você precisará coletar com os profissionais responsáveis pelo seu estágio, no local onde ele foi realizado.'},
 {n:'Correções',q:'Se meu orientador pedir para mudar alguma coisa, eu pago de novo?',pq:'Ele quer saber só do custo da correção. Este áudio é direto nesse ponto.',t:'Todas as correções que estiverem dentro da quantidade de páginas que a gente combinou não são cobradas, está bem? Elas estão inclusas no valor da sua compra. Só será cobrado um valor adicional se o seu tutor ou orientador pedir mais conteúdo do que o já combinado.'},
-{n:'Formas de pagamento',q:'Dá para pagar no cartão?',pq:'A pergunta é sobre pagamento. O áudio explica Pix, cartão com taxa e parcelamento.',t:'Temos duas formas de pagamento. A primeira é via Pix: no dia da entrega você realiza o pagamento e a gente faz o envio do trabalho. A segunda é cartão de crédito, que possui uma taxa automática de 5% sobre o valor do trabalho. Há também a opção de parcelamento, com um acréscimo automático do banco. Se quiser, é só me pedir o link de pagamento no dia da entrega que eu te envio.'},
+{n:'Formas de pagamento',q:'Dá para pagar no cartão?',pq:'Vai depois do orçamento, quando o cliente já sabe o valor. O áudio explica Pix, cartão com taxa e parcelamento.',t:'Temos duas formas de pagamento. A primeira é via Pix: no dia da entrega você realiza o pagamento e a gente faz o envio do trabalho. A segunda é cartão de crédito, que possui uma taxa automática de 5% sobre o valor do trabalho. Há também a opção de parcelamento, com um acréscimo automático do banco. Se quiser, é só me pedir o link de pagamento no dia da entrega que eu te envio.'},
 {n:'Golpe',q:'Achei um cara que faz pela metade do preço e quer metade adiantado.',pq:'Preço muito baixo com pagamento adiantado pede alerta, sem acusar ninguém.',t:'Vou deixar um alerta para você em relação a golpes. Às vezes você fez algum orçamento em outro lugar e encontrou valores muito baixos, onde a pessoa recebe metade do pagamento e depois desaparece. Nem todo mundo que pratica preço baixo aplica golpe, mas tenho clientes que caíram em golpes neste semestre. Por isso, sinto a obrigação de deixar esse alerta para você.'},
 {n:'IA',q:'Vocês usam inteligência artificial?',pq:'Pergunta sobre IA pede transparência. Confirme antes que o áudio descreve o que a equipe fez naquele trabalho.',t:'Texto em conferência com a gestão. Antes de enviar o áudio, confirme com a gestora se ele descreve como a equipe produz hoje.'},
 {n:'Jurisprudência',q:'Faço Direito. O que deixaria meu TCC mais forte?',pq:'Para Direito, a análise de jurisprudência é a recomendação da casa.',t:'No caso de TCC em Direito, a gente sempre recomenda uma análise de jurisprudência dentro do tema. Isso deixa o trabalho mais interessante aos olhos do orientador e da banca, se for o caso.'},
@@ -26,33 +26,35 @@ const BIB=[
 
 // Áudio indicado em cada passo da trilha: 'fase-passo' = nomes aceitos, o primeiro é o recomendado
 const INDICA={
-'marina-4':['Golpe','Garantias'],'marina-5':['Correções','Garantias'],
-'cleide-0':['Projeto de extensão online','Projeto de extensão'],'cleide-6':['Garantias'],
-'rosana-0':['Relatório de estágio'],'rosana-6':['Garantias de estágio'],
+'marina-4':['Golpe'],'marina-5':['Correções'],
+'cleide-0':['Projeto de extensão online','Projeto de extensão'],
+'rosana-0':['Relatório de estágio'],'rosana-6':['Relatório de estágio'],
 'tema-1':['Jurisprudência'],
-'preco-1':['Formas de pagamento','Garantias'],'preco-2':['Garantias'],
+'preco-1':['Formas de pagamento'],
 'extensao-0':['Estácio: projeto de extensão','Projeto de extensão online'],'extensao-1':['Projeto de extensão online'],'extensao-2':['Estácio: projeto de extensão'],
 'estagio-1':['Relatório de estágio'],'estagio-2':['Garantias de estágio','Relatório de estágio'],
 'paginas-0':['Monografia x artigo'],'paginas-1':['Monografias'],'paginas-2':['Projeto x artigo'],
 'campo-0':['Pesquisa de campo'],'campo-2':['Pesquisa de campo'],
-'barato-0':['Golpe','Garantias'],'barato-1':['Garantias'],
+'barato-0':['Golpe'],'barato-1':['Golpe'],
 'dificeis-0':['Relatório de plágio'],'dificeis-1':['IA'],
-'follow2h-2':['Garantias'],'especial-1':['Formas de pagamento'],'especial-2':['Formas de pagamento','Garantias'],
+'follow2h-2':['Correções'],'especial-1':['Formas de pagamento'],'especial-2':['Formas de pagamento'],
 'bravo-1':['Correções','Garantias']};
 
 // Também servem naquele passo, mas não são a primeira indicação
 const ACEITA={
-'marina-4':['Correções'],'marina-5':['Garantias'],'edson-2':['Faveni','Monografia x artigo'],'edson-4':['Formas de pagamento'],'edson-5':['Garantias','Correções'],
-'cleide-0':['Unopar e Anhanguera'],'cleide-1':['Projeto de extensão online','Projeto de extensão'],'cleide-6':['Correções'],
-'rosana-0':['Garantias de estágio','Unopar e Anhanguera'],'rosana-1':['Relatório de estágio','Garantias de estágio'],'rosana-4':['Garantias de estágio','Garantias'],'rosana-6':['Relatório de estágio'],
+'marina-4':['Correções','Garantias'],'marina-5':['Garantias'],'edson-2':['Faveni','Monografia x artigo'],'edson-4':['Formas de pagamento'],'edson-5':['Garantias','Correções'],
+'cleide-0':['Unopar e Anhanguera'],'cleide-1':['Projeto de extensão online','Projeto de extensão'],'cleide-6':['Garantias','Correções'],
+'rosana-0':['Unopar e Anhanguera'],'rosana-1':['Relatório de estágio'],'rosana-4':['Garantias de estágio','Garantias'],'rosana-6':['Garantias de estágio'],
 'abertura-1':['Unopar e Anhanguera','Monografia x artigo'],'reagir-2':['Projeto x artigo','Unopar e Anhanguera'],
-'tema-0':['Jurisprudência'],'tema-2':['Jurisprudência','Correções','Garantias'],
-'preco-2':['Golpe'],'extensao-0':['Projeto de extensão'],'extensao-1':['Estácio: projeto de extensão'],'extensao-2':['Projeto de extensão online'],
-'estagio-0':['Relatório de estágio','Garantias de estágio','Unopar e Anhanguera'],'estagio-1':['Garantias de estágio'],
+'tema-0':['Jurisprudência'],'tema-2':['Jurisprudência','Correções'],
+'preco-1':['Garantias'],'preco-2':['Garantias','Golpe'],'extensao-0':['Projeto de extensão'],'extensao-1':['Estácio: projeto de extensão'],'extensao-2':['Projeto de extensão online'],
+'estagio-0':['Relatório de estágio','Unopar e Anhanguera'],
 'paginas-0':['Monografias'],'paginas-1':['Monografia x artigo'],'campo-1':['Pesquisa de campo'],
 'caro-0':['Garantias','Golpe'],'caro-1':['Garantias','Formas de pagamento','Correções'],'caro-2':['Formas de pagamento'],
-'barato-1':['Golpe'],'barato-2':['Garantias','Golpe'],'dificeis-2':['Correções','Garantias'],
-'pensar-1':['Garantias'],'pensar-2':['Garantias'],'follow2h-1':['Garantias'],'follow2h-2':['Correções'],'especial-0':['Formas de pagamento'],
-'bravo-0':['Correções','Garantias'],'bravo-2':['Garantias'],'chefao-0':['Garantias'],'chefao-3':['Garantias','Golpe'],'resolver-3':['Garantias'],'surpresa-4':['Garantias']};
+'barato-0':['Garantias'],'barato-1':['Garantias'],'barato-2':['Garantias','Golpe'],'dificeis-2':['Correções','Garantias'],
+'pensar-1':['Garantias'],'pensar-2':['Garantias'],'follow2h-1':['Garantias'],'follow2h-2':['Garantias'],'especial-0':['Formas de pagamento'],'especial-2':['Garantias'],
+'bravo-0':['Correções','Garantias'],'bravo-2':['Garantias'],'chefao-3':['Garantias','Golpe']};
+// Passo em que o valor é enviado em cada fase. Garantias vai até ele, Formas de pagamento vai depois. -1 = o cliente já recebeu o orçamento. Fase fora da lista = ainda sem orçamento
+const VALOR={marina:3,edson:3,cleide:3,rosana:3,preco:0,chefao:2,recuperar:2,caro:-1,barato:-1,pensar:-1,follow2h:-1,especial:-1,agendar:-1,bravo:-1};
 // Áudios próximos: não aparecem juntos como opção no jogo
 const PROXIMOS=[['Garantias','Correções','Garantias de estágio','Golpe'],['Relatório de estágio','Garantias de estágio'],['Projeto de extensão','Projeto de extensão online','Estácio: projeto de extensão'],['Projeto de ensino','Anhanguera: localizar projeto de ensino','Unopar e Anhanguera','Anhanguera: modelo de TCC I'],['Monografias','Monografia x artigo','Projeto x artigo']];

@@ -34,6 +34,8 @@ divide:'O cliente precisa dividir o pagamento, e o orçamento saiu em entrega ú
 gcedo:'As garantias não respondem ao que o cliente acabou de dizer. Guarde para quando ele mostrar medo de pagar, de golpe ou de correção.'};
 // O que o Sr. Desc fala na hora em cada erro da conversa livre. A tela mostra o ponto exato da resposta.
 const FALAS_ERRO={
+pagcedo:'Formas de pagamento vai depois do orçamento. O cliente ainda não sabe o valor.',
+gartarde:'O áudio de garantias vai antes do orçamento. Aqui, responda ao que o cliente acabou de dizer.',
 ignorou:'Você passou direto pelo que o cliente acabou de contar.',
 fora:'Sua resposta não conversou com o que o cliente disse.',
 repetiu:'O cliente já respondeu a essa pergunta no começo da conversa.',
@@ -46,3 +48,9 @@ fraude:'Isso a casa não faz, nem para ajudar o cliente.',
 grosseria:'O tom ficou duro e pode afastar o cliente.',
 troca:'Para o cliente, esta é uma conversa só. Continue sem se apresentar de novo.',
 audio:'Esse áudio responde a outra dúvida. Releia a mensagem do cliente e escolha de novo.'};
+// Áudio complementar: enviado no momento certo, sem substituir a resposta
+const FALAS_MOMENTO={
+antes:'Momento certo! Garantia antes do orçamento deixa o cliente seguro para ouvir o valor. Agora responda ao que ele disse.',
+depois:'Momento certo! Com o valor na mão, o cliente quer saber como paga. Agora responda ao que ele disse.',
+lembraantes:'Lembrete: envie o áudio de garantias antes do orçamento.',
+lembradepois:'Lembrete: depois do orçamento, envie o áudio de formas de pagamento.'};

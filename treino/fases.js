@@ -42,11 +42,13 @@ Sugerir a entrega cerca de 7 dias antes do prazo final do cliente. É uma sugest
 Entre duas entregas, manter 10 dias de intervalo.
 
 GARANTIAS
+O áudio de garantias vai antes do orçamento. Em relatório de estágio, vai o áudio Garantias de estágio.
 Pagamento somente no dia da entrega, nunca antes.
 O cliente vê um vídeo do trabalho antes de pagar. Depois do pagamento recebe o arquivo.
 Relatório de plágio CopySpider incluído. Correções dentro das páginas combinadas não têm custo e voltam em até 5 dias úteis. Conteúdo a mais pedido pelo orientador é combinado antes, com valor à parte.
 
 PAGAMENTO
+O áudio de formas de pagamento vai depois do orçamento.
 Pix no dia da entrega. Cartão de crédito tem taxa de 5%, e o parcelamento tem acréscimo do banco. A atendente avisa da taxa antes e envia o link no dia da entrega.
 
 TIPOS DE TRABALHO
