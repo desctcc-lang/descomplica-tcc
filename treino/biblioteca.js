@@ -39,3 +39,20 @@ const INDICA={
 'dificeis-0':['Relatório de plágio'],'dificeis-1':['IA'],
 'follow2h-2':['Garantias'],'especial-1':['Formas de pagamento'],'especial-2':['Formas de pagamento','Garantias'],
 'bravo-1':['Correções','Garantias']};
+
+// Também servem naquele passo, mas não são a primeira indicação
+const ACEITA={
+'marina-4':['Correções'],'marina-5':['Garantias'],'edson-2':['Faveni','Monografia x artigo'],'edson-4':['Formas de pagamento'],'edson-5':['Garantias','Correções'],
+'cleide-0':['Unopar e Anhanguera'],'cleide-1':['Projeto de extensão online','Projeto de extensão'],'cleide-6':['Correções'],
+'rosana-0':['Garantias de estágio','Unopar e Anhanguera'],'rosana-1':['Relatório de estágio','Garantias de estágio'],'rosana-4':['Garantias de estágio','Garantias'],'rosana-6':['Relatório de estágio'],
+'abertura-1':['Unopar e Anhanguera','Monografia x artigo'],'reagir-2':['Projeto x artigo','Unopar e Anhanguera'],
+'tema-0':['Jurisprudência'],'tema-2':['Jurisprudência','Correções','Garantias'],
+'preco-2':['Golpe'],'extensao-0':['Projeto de extensão'],'extensao-1':['Estácio: projeto de extensão'],'extensao-2':['Projeto de extensão online'],
+'estagio-0':['Relatório de estágio','Garantias de estágio','Unopar e Anhanguera'],'estagio-1':['Garantias de estágio'],
+'paginas-0':['Monografias'],'paginas-1':['Monografia x artigo'],'campo-1':['Pesquisa de campo'],
+'caro-0':['Garantias','Golpe'],'caro-1':['Garantias','Formas de pagamento','Correções'],'caro-2':['Formas de pagamento'],
+'barato-1':['Golpe'],'barato-2':['Garantias','Golpe'],'dificeis-2':['Correções','Garantias'],
+'pensar-1':['Garantias'],'pensar-2':['Garantias'],'follow2h-1':['Garantias'],'follow2h-2':['Correções'],'especial-0':['Formas de pagamento'],
+'bravo-0':['Correções','Garantias'],'bravo-2':['Garantias'],'chefao-0':['Garantias'],'chefao-3':['Garantias','Golpe'],'resolver-3':['Garantias'],'surpresa-4':['Garantias']};
+// Áudios próximos: não aparecem juntos como opção no jogo
+const PROXIMOS=[['Garantias','Correções','Garantias de estágio','Golpe'],['Relatório de estágio','Garantias de estágio'],['Projeto de extensão','Projeto de extensão online','Estácio: projeto de extensão'],['Projeto de ensino','Anhanguera: localizar projeto de ensino','Unopar e Anhanguera','Anhanguera: modelo de TCC I'],['Monografias','Monografia x artigo','Projeto x artigo']];
