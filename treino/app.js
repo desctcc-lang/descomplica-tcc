@@ -264,6 +264,7 @@ COMO AVALIAR
 Avalie o SENTIDO, nunca a forma. A atendente fala do jeito dela. Resposta parecida com o exemplo, mais curta, mais longa, em outra ordem ou com outras palavras está certa. Erro de escrita, gíria e ditado ruim não contam.
 O objetivo lista o ideal. Para aceitar, basta cumprir a intenção principal sem erro grave. Se faltou um detalhe secundário (uma data, uma garantia, a pergunta final, um elogio), ACEITE e escreva o que faltou em "detalhe".
 Na dúvida, aceite.
+Depois que o cliente diz sim ou manda o nome completo para agendar, a atendente só avisa que está agendado e que ele pode chamar neste WhatsApp antes, durante ou depois da entrega. Nunca exija repetir tema, páginas, datas ou valor, e nunca cite a falta de recapitulação em "detalhe". Se ela recapitular, aceite e diga em "detalhe" que não precisa, porque tudo está registrado.
 Reprove só quando houver um destes erros graves, e use o código em "erro":
 - "ignorou": passou totalmente por cima do que o cliente acabou de contar. Uma reação simples e sincera já serve.
 - "fora": não responde ao cliente nem avança no objetivo de jeito nenhum.
