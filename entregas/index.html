@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levaí entregas</title>
-<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha a comissão por corrida, créditos e cadastros. Três telas em laranja e asfalto, com dados de exemplo.">
+<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha comissão, saldos, repasses e cadastros. Três telas em laranja e asfalto, com dados de exemplo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,19 +18,20 @@
 </header>
 <nav id="demo" class="band" aria-label="Telas da demonstração" hidden>
   <div class="abas"><button data-papel="restaurante">Restaurante</button><button data-papel="entregador">Entregador</button><button data-papel="admin">Meu painel</button></div>
-  <p>Demonstração com nomes e valores de exemplo. <button id="btnZerar" class="link">Recomeçar</button></p>
+  <p>Demonstração com dados de exemplo. Nenhum e-mail é enviado. <button id="btnZerar" class="link">Recomeçar</button></p>
 </nav>
 <p id="erroGeral" class="band erro" role="alert" hidden></p>
 
 <main>
 <section id="login" class="band" hidden>
-  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O pagamento da corrida vai direto do restaurante para o entregador, por Pix.</p></div>
+  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete sai do saldo no aceite, ou a empresa paga o entregador direto por Pix.</p></div>
   <form id="fLogin" class="caixa">
     <div class="abas"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="cadastrar">Criar conta</button></div>
     <div id="soCadastro" hidden>
       <label for="cTipo">Eu sou</label><select id="cTipo"><option value="restaurante">Restaurante</option><option value="entregador">Entregador</option></select>
       <label for="cNome">Nome</label><input id="cNome" maxlength="80" autocomplete="name">
       <label for="cTel">WhatsApp com DDD</label><input id="cTel" type="tel" maxlength="20" autocomplete="tel">
+      <div class="par mun"><div><label for="cMun">Município</label><input id="cMun" maxlength="80"></div><div><label for="cUf">UF</label><select id="cUf" class="uf"></select></div></div>
       <div id="cEndBox"><label for="cEnd">Endereço de coleta</label><input id="cEnd" maxlength="200"></div>
       <div id="cPixBox" hidden><label for="cPix">Chave Pix para receber</label><input id="cPix" maxlength="120"></div>
     </div>
@@ -46,9 +47,11 @@
     <form id="fCorrida" class="caixa">
       <label for="destino">Endereço da entrega</label><input id="destino" required maxlength="200" placeholder="Rua, número e complemento">
       <label for="bairro">Bairro</label><input id="bairro" required maxlength="80">
+      <div class="par mun"><div><label for="municipio">Município</label><input id="municipio" required maxlength="80"></div><div><label for="uf">UF</label><select id="uf" class="uf" required></select></div></div>
       <div class="par"><div><label for="cliente">Cliente</label><input id="cliente" required maxlength="80"></div>
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
       <label for="valor">Valor pago ao entregador</label><input id="valor" required inputmode="decimal" placeholder="8,00">
+      <label for="forma">Pagamento do entregador</label><select id="forma"><option value="saldo">Saldo do app (desconta no aceite)</option><option value="pix">Pix direto ao entregador</option></select>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>
