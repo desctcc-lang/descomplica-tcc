@@ -9,7 +9,7 @@ const mapa = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURI
 const link = (url, txt) => url ? `<a class="bt" target="_blank" rel="noopener" href="${esc(url)}">${txt}</a>` : '';
 const bt = (acao, id, txt, forte) => `<button data-acao="${acao}" data-id="${esc(id)}"${forte ? ' class="forte"' : ''}>${txt}</button>`;
 const vazio = t => `<p class="vazio">${t}</p>`;
-const STATUS = { aberta: 'Procurando entregador', aceita: 'Entregador a caminho da coleta', coletada: 'Saiu para entrega', entregue: 'Entregue', cancelada: 'Cancelada' };
+const STATUS = { aberta: 'Procurando entregador', aceita: 'Entregador a caminho da coleta', coletada: 'Saiu para entrega', entregue: 'Entregue', cancelada: 'Cancelada', expirada: 'Expirou sem entregador' };
 const ATIVAS = ['aberta', 'aceita', 'coletada'];
 const UFS = 'AC,AL,AP,AM,BA,CE,DF,ES,GO,MA,MT,MS,MG,PA,PB,PR,PE,PI,RJ,RN,RS,RO,RR,SC,SP,SE,TO'.split(',');
 const opcoes = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
@@ -23,11 +23,13 @@ const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador
 
 function cartao(c, tipo) {
   const ativa = ATIVAS.includes(c.status), e = c.entregador, r = c.restaurante;
+  const ocupada = tipo === 'entregador' && c.status !== 'aberta' && !c.minha;
   const daEmpresa = c.forma === 'empresa', deve = daEmpresa && c.status === 'entregue' && !c.pago;
-  const situacao = c.status !== 'entregue' ? STATUS[c.status] : !daEmpresa ? 'Entregue, frete pago pelo cliente' : c.pago ? 'Entregue, frete pago' : 'Entregue, falta a empresa pagar o frete';
+  const situacao = ocupada ? 'Indisponível, já aceita' : tipo === 'entregador' && c.status === 'aberta' ? 'Disponível' : c.status !== 'entregue' ? STATUS[c.status] : !daEmpresa ? 'Entregue, frete pago pelo cliente' : c.pago ? 'Entregue, frete pago' : 'Entregue, falta a empresa pagar o frete';
   const forma = daEmpresa ? 'Empresa paga o frete direto ao motoboy' : tipo === 'entregador' && c.status !== 'entregue' ? `Receba ${R$(c.valor)} do cliente na entrega` : 'Cliente paga o frete na entrega';
   let acoes = '';
-  if (tipo === 'restaurante') {
+  if (ocupada) acoes = '';
+  else if (tipo === 'restaurante') {
     if (e && ativa) acoes += link(zap(e.telefone), 'WhatsApp do entregador');
     if (['aberta', 'aceita'].includes(c.status)) acoes += bt('cancelar_corrida', c.id, 'Cancelar');
     if (deve) acoes += (e?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1);
@@ -38,13 +40,14 @@ function cartao(c, tipo) {
   } else if (ativa) acoes = bt('adm_cancelar', c.id, 'Cancelar corrida');
   const pessoa = e ? `<small>Entregador: ${esc(e.nome)}${tipo === 'restaurante' && deve && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
   const passo = { aberta: 1, aceita: 2, coletada: 3 }[c.status];
-  return `<article><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados, c)}</small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
-    (passo ? `<div class="etapas" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= passo ? ' class="ok"' : ''}></i>`).join('')}</div>` : '') +
-    `<ul class="rota"><li>${esc(r.nome)}<small>${esc(r.endereco)}</small></li><li>${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}<small>${c.destino ? `${esc(c.destino)}, ${esc(c.cliente)}` : 'Endereço completo depois de aceitar'}</small></li></ul>` +
+  return `<article${ocupada ? ' class="ocupada"' : ''}><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados, c)}</small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
+    (passo && !(tipo === 'entregador' && (ocupada || c.status === 'aberta')) ? `<div class="etapas" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= passo ? ' class="ok"' : ''}></i>`).join('')}</div>` : '') +
+    `<ul class="rota"><li>${esc(r.nome)}<small>${esc(r.endereco)}</small></li><li>${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}<small>${c.destino ? `${esc(c.destino)}, ${esc(c.cliente)}` : ocupada ? 'Outro entregador ficou com esta corrida' : 'Endereço completo depois de aceitar'}</small></li></ul>` +
     (c.obs ? `<p class="nota">Observação: ${esc(c.obs)}</p>` : '') + (acoes ? `<div class="acoes">${acoes}</div>` : '') + '</article>';
 }
 const lista = (id, l, tipo, txt) => { $(id).innerHTML = l.length ? l.map(c => cartao(c, tipo)).join('') : vazio(txt); };
 
+const antiga = (a, b) => new Date(a.criada) - new Date(b.criada);
 const falta = c => c.forma === 'empresa' && c.status === 'entregue' && !c.pago;
 function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
@@ -59,7 +62,7 @@ const telas = {
     $('rSaldoTxt').textContent = (livre < 0 ? 'em taxas a acertar' : 'de crédito para taxas') + (d.reservado ? `, ${R$(d.reservado)} reservados` : '');
     if (!$('municipio').value && !$('uf').value) { $('municipio').value = d.eu.municipio; $('uf').value = d.eu.uf; }
     notaForma();
-    lista('rAtivas', d.corridas.filter(c => ATIVAS.includes(c.status)), 'restaurante', 'Nenhuma corrida em andamento.');
+    lista('rAtivas', d.corridas.filter(c => ATIVAS.includes(c.status)).sort((a, b) => (b.status === 'aberta') - (a.status === 'aberta') || antiga(a, b)), 'restaurante', 'Nenhuma corrida em andamento.');
     const fim = d.corridas.filter(c => !ATIVAS.includes(c.status)).sort((a, b) => falta(b) - falta(a));
     lista('rFim', fim.slice(0, 20), 'restaurante', 'As corridas encerradas aparecem aqui.');
   },
@@ -67,10 +70,12 @@ const telas = {
     $('eHoje').textContent = R$(d.ganho_hoje);
     $('eTxt').textContent = `hoje, ${R$(d.a_receber)} a receber`;
     $('eAviso').hidden = d.eu.aprovado;
-    const abertas = d.corridas.filter(c => c.status === 'aberta');
-    lista('eAbertas', abertas, 'entregador', 'Nenhuma corrida aberta agora. A lista atualiza sozinha.');
-    lista('eMinhas', d.corridas.filter(c => ['aceita', 'coletada'].includes(c.status)), 'entregador', 'Aceite uma corrida para começar.');
-    lista('eFim', d.corridas.filter(c => c.status === 'entregue').slice(0, 10), 'entregador', 'Suas entregas aparecem aqui.');
+    const abertas = d.corridas.filter(c => c.status === 'aberta').sort(antiga), hoje = new Date().toDateString();
+    // Abertas por ordem de publicação; as já aceitas por outros vão para o fim, por ordem de aceite.
+    const ocupadas = d.corridas.filter(c => c.status !== 'aberta' && !c.minha).sort((a, b) => new Date(a.aceita_em) - new Date(b.aceita_em));
+    lista('eAbertas', [...abertas, ...ocupadas], 'entregador', 'Nenhuma corrida hoje. A lista atualiza sozinha.');
+    lista('eMinhas', d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)), 'entregador', 'Aceite uma corrida para começar.');
+    lista('eFim', d.corridas.filter(c => c.minha && c.status === 'entregue' && (falta(c) || new Date(c.entregue).toDateString() === hoje)), 'entregador', 'Suas entregas de hoje aparecem aqui.');
   },
   admin() {
     $('btnComissao').textContent = `Taxa por corrida: ${R$(d.comissao)}`;

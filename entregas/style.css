@@ -32,6 +32,7 @@ main>section{padding-block:clamp(24px,3.5vw,44px) 64px}
 .aviso{background:var(--campo);padding:16px;border-radius:8px;margin-bottom:24px}
 .lista{display:grid;gap:12px}.vazio{color:var(--sub);padding:18px 0;border-top:1.5px dashed var(--linha)}
 article{border:1.5px solid var(--linha);border-radius:10px;padding:16px;overflow-wrap:anywhere}
+.ocupada{background:var(--campo);color:var(--sub);border-style:dashed}.ocupada .preco{text-decoration:line-through}
 .cab{display:flex;justify-content:space-between;gap:12px;align-items:start}.cab small{color:var(--sub);font-size:14px;display:block}
 .preco{font-size:30px;white-space:nowrap}
 .rota{list-style:none;margin:12px 0;padding:0}.rota li{position:relative;padding:0 0 10px 26px}

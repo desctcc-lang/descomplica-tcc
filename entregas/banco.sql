@@ -34,7 +34,7 @@ create table public.corridas (
   -- Quem paga o frete direto ao entregador. O site só registra a escolha.
   forma text not null check (forma in ('empresa','cliente')),
   status text not null default 'aberta'
-    check (status in ('aberta','aceita','coletada','entregue','cancelada')),
+    check (status in ('aberta','aceita','coletada','entregue','cancelada','expirada')),
   pago boolean not null default false,
   criada timestamptz not null default now(),
   aceita timestamptz, coletada timestamptz, entregue timestamptz
@@ -134,6 +134,14 @@ exception when others then
   return 0;
 end $$;
 
+-- A lista zera à meia-noite (horário de Brasília): corrida que ninguém aceitou no dia expira, sem taxa.
+create function public.levai_expirar() returns void
+language sql security definer set search_path = '' as $$
+  update public.corridas set status = 'expirada' where id in (
+    select id from public.corridas where status = 'aberta'
+      and criada < date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'
+    for update skip locked) $$;
+
 -- ---------- Restaurante ----------
 create function public.criar_corrida(p_destino text, p_bairro text, p_cliente text,
   p_telefone text, p_valor integer, p_obs text, p_forma text, p_municipio text, p_uf text) returns integer
@@ -148,6 +156,7 @@ begin
   if coalesce(trim(p_municipio),'') = '' or coalesce(public.levai_uf(p_uf),'') = '' then raise exception 'Informe município e UF da entrega.'; end if;
   if p_valor is null or p_valor not between 100 and 50000
     then raise exception 'O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.'; end if;
+  perform public.levai_expirar();
   select comissao into c from public.ajustes;
   if p_forma is null or p_forma not in ('empresa','cliente') then raise exception 'Escolha quem paga o frete.'; end if;
   select coalesce(sum(comissao),0) into reservado from public.corridas
@@ -191,11 +200,12 @@ declare eu public.perfis := public.levai_eu('entregador'); c public.corridas;
 begin
   select * into eu from public.perfis where id = eu.id for update;
   if not eu.aprovado then raise exception 'Seu cadastro ainda não está liberado.'; end if;
+  perform public.levai_expirar();
   if (select count(*) from public.corridas where entregador_id = eu.id and status in ('aceita','coletada')) >= 3
     then raise exception 'Você já tem 3 corridas em andamento.'; end if;
   update public.corridas set status = 'aceita', entregador_id = eu.id, aceita = now()
     where id = p_id and status = 'aberta' returning * into c;
-  if c.id is null then raise exception 'Outro entregador já pegou essa corrida.'; end if;
+  if c.id is null then raise exception 'Essa corrida não está mais disponível.'; end if;
   update public.perfis set saldo = saldo - c.comissao where id = c.restaurante_id;
 end $$;
 
@@ -286,26 +296,29 @@ end $$;
 
 -- ---------- Leitura: cada conta recebe só o que pode ver ----------
 create function public.painel() returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu(null); r jsonb; hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
+  perform public.levai_expirar();
   r := jsonb_build_object('eu', to_jsonb(eu), 'comissao', (select comissao from public.ajustes));
   r := r || jsonb_build_object('corridas', coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
-      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'entregue', c.entregue,
+      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'minha', c.ve, 'entregue', c.entregue,
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
       'telefone', case when c.ve then c.telefone end, 'obs', case when c.ve then c.obs end,
       'restaurante', jsonb_build_object('nome', p.nome, 'endereco', p.endereco, 'telefone', case when c.ve then p.telefone end),
-      'entregador', case when e.id is not null then jsonb_build_object('nome', e.nome, 'telefone', e.telefone, 'pix', e.pix) end
+      'entregador', case when c.ve and e.id is not null then jsonb_build_object('nome', e.nome, 'telefone', e.telefone, 'pix', e.pix) end
     ) order by c.criada desc)
     from (select x.*, (eu.tipo = 'admin' or x.restaurante_id = eu.id or x.entregador_id is not distinct from eu.id) as ve
           from public.corridas x
           where eu.tipo = 'admin' or x.restaurante_id = eu.id or x.entregador_id = eu.id
-             or (eu.tipo = 'entregador' and eu.aprovado and x.status = 'aberta')
-          order by (x.status in ('aberta','aceita','coletada')) desc, x.criada desc limit 200) c
+             -- Entregador vê as abertas e, como indisponíveis, as que outros aceitaram hoje.
+             or (eu.tipo = 'entregador' and eu.aprovado and (x.status = 'aberta'
+               or (x.status in ('aceita','coletada','entregue') and (x.criada at time zone 'America/Sao_Paulo')::date = hoje)))
+          order by (x.status = 'aberta') desc, (x.status in ('aceita','coletada')) desc, x.criada desc limit 300) c
     join public.perfis p on p.id = c.restaurante_id
     left join public.perfis e on e.id = c.entregador_id), '[]'));
   if eu.tipo = 'restaurante' then
@@ -336,7 +349,7 @@ begin
 end $$;
 
 -- Só quem está logado chama as funções do site; as internas ficam fechadas.
-revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), public.levai_avisar(uuid),
+revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), public.levai_avisar(uuid), public.levai_expirar(),
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace

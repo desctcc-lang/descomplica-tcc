@@ -15,7 +15,7 @@ function criarDemo() {
       P('e3', 'entregador', 'Duda Lima', '(00) 95550-0203', '', 'duda@exemplo.com', 0, false),
       P('a1', 'admin', 'Dono do app', '', '', '', 0, true)];
     let n = 100; const corridas = [];
-    const C = (r, e, status, destino, bairro, cliente, valor, min, pago, obs = '', forma = 'empresa') => corridas.unshift({ id: 'c' + ++n, codigo: n, restaurante_id: r, entregador_id: e, status, destino, bairro, municipio: 'São Gonçalo', uf: 'RJ', avisados: 1, cliente, telefone: '(00) 95550-0300', obs, valor, comissao: 50, forma, pago, criada: atras(min), entregue: status === 'entregue' ? atras(min - 30) : null });
+    const C = (r, e, status, destino, bairro, cliente, valor, min, pago, obs = '', forma = 'empresa') => corridas.unshift({ id: 'c' + ++n, codigo: n, restaurante_id: r, entregador_id: e, status, destino, bairro, municipio: 'São Gonçalo', uf: 'RJ', avisados: 1, cliente, telefone: '(00) 95550-0300', obs, valor, comissao: 50, forma, pago, criada: atras(min), aceita_em: e ? atras(min - 2) : null, entregue: status === 'entregue' ? atras(min - 30) : null });
     for (let d = 6; d >= 1; d--) for (let i = 0; i < [5, 8, 7, 4, 6, 9][d - 1]; i++)
       C(i % 3 ? 'r1' : 'r2', i % 2 ? 'e1' : 'e2', 'entregue', `Rua das Flores, ${100 + i * 37}`, ['Centro', 'Vila Nova', 'Jardim América'][i % 3], ['Ana', 'Bruno', 'Carla', 'Davi'][i % 4], 700 + i % 4 * 100, d * 1440 + i * 12, true);
     C('r1', 'e1', 'entregue', 'Rua Ipê, 88', 'Vila Nova', 'Marcos', 900, 75, false);
@@ -27,6 +27,9 @@ function criarDemo() {
   }
   let mem;
   const ler = () => { try { mem = JSON.parse(localStorage.getItem(CHAVE)) || mem; } catch { /* sem armazenamento: fica na memória */ } return mem ||= semente(); };
+  // A lista zera à meia-noite: corrida que ninguém aceitou no dia expira, sem taxa.
+  const diaDe = x => new Date(x).toLocaleDateString('sv');
+  const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) c.status = 'expirada'; return b; };
   const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(mem)); } catch { /* idem */ } };
   let papel = 'restaurante';
   const ID = { restaurante: 'r1', entregador: 'e1', admin: 'a1' };
@@ -64,7 +67,7 @@ function criarDemo() {
     aceitar_corrida(b, a) {
       if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro ainda não está liberado.');
       if (b.corridas.filter(c => c.entregador_id === ID.entregador && ['aceita', 'coletada'].includes(c.status)).length >= 3) falha('Você já tem 3 corridas em andamento.');
-      mexer(b, troca(b, a.p_id, ['aberta'], { status: 'aceita', entregador_id: ID.entregador }, 'Outro entregador já pegou essa corrida.'), -1);
+      mexer(b, troca(b, a.p_id, ['aberta'], { status: 'aceita', entregador_id: ID.entregador, aceita_em: atras(0) }, 'Essa corrida não está mais disponível.'), -1);
     },
     desistir_corrida: (b, a) => mexer(b, troca(b, a.p_id, ['aceita'], { status: 'aberta', entregador_id: null }, 'Você não pode mais desistir dessa corrida.', 'entregador_id'), 1),
     coletar_corrida: (b, a) => troca(b, a.p_id, ['aceita'], { status: 'coletada' }, mudou, 'entregador_id'),
@@ -86,14 +89,14 @@ function criarDemo() {
     demo: true,
     papel: p => { papel = p; },
     zerar: () => { mem = semente(); gravar(); },
-    async acao(nome, args) { const b = ler(), r = acoes[nome](b, args); gravar(); return r; },
+    async acao(nome, args) { const b = abrirBase(), r = acoes[nome](b, args); gravar(); return r; },
     async painel() {
-      const b = ler(), eu = b.perfis.find(p => p.id === ID[papel]), dia = d => new Date(d).toLocaleDateString('sv');
-      const soma = (l, k) => l.reduce((s, c) => s + c[k], 0), hoje = dia(Date.now());
+      const b = abrirBase(), eu = b.perfis.find(p => p.id === ID[papel]), dia = diaDe, hoje = dia(Date.now());
+      const soma = (l, k) => l.reduce((s, c) => s + c[k], 0);
       const r = { eu, comissao: b.comissao };
-      r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && c.status === 'aberta')).map(c => {
+      r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && (c.status === 'aberta' || (['aceita', 'coletada', 'entregue'].includes(c.status) && dia(c.criada) === hoje)))).map(c => {
         const ve = papel !== 'entregador' || c.entregador_id === eu.id;
-        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), entregador: b.perfis.find(p => p.id === c.entregador_id) || null };
+        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
       });
       const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
       if (papel === 'restaurante') r.reservado = reservado(b, eu.id);
