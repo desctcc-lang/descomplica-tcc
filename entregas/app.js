@@ -21,6 +21,9 @@ const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clea
 
 const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador' : 'entregadores'} de ${esc(c.municipio)}` : `Nenhum entregador de ${esc(c.municipio)} recebeu aviso por e-mail`;
 
+// Média de estrelas do entregador, com a quantidade de notas.
+const media = p => p.nota_qtd ? `★ ${(p.nota_soma / p.nota_qtd).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${p.nota_qtd} ${p.nota_qtd === 1 ? 'nota' : 'notas'})` : 'Ainda sem notas';
+const estrelas = c => `<div class="estrelas"><p>${c.nota ? `Sua nota para ${esc(c.entregador.nome)}: ${c.nota} de 5` : `Como foi a entrega de ${esc(c.entregador.nome)}?`}</p><div>${[1, 2, 3, 4, 5].map(n => `<button data-acao="avaliar" data-id="${esc(c.id)}" data-nota="${n}" aria-label="Dar ${n} ${n === 1 ? 'estrela' : 'estrelas'}"${n <= c.nota ? ' class="cheia"' : ''}>${n <= c.nota ? '★' : '☆'}</button>`).join('')}</div></div>`;
 const acoesEmpresa = c => (c.entregador && ATIVAS.includes(c.status) ? link(zap(c.entregador.telefone), 'WhatsApp do entregador') : '') +
   (['aberta', 'aceita'].includes(c.status) ? bt('cancelar_corrida', c.id, 'Cancelar') : '') +
   (falta(c) ? (c.entregador?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1) : '');
@@ -40,7 +43,7 @@ function cartao(c, tipo) {
     if (c.status === 'aceita') acoes = bt('coletar_corrida', c.id, 'Peguei o pedido', 1) + link(mapa(r.endereco), 'Mapa da coleta') + link(zap(r.telefone), 'WhatsApp do restaurante') + bt('desistir_corrida', c.id, 'Desistir');
     if (c.status === 'coletada') acoes = bt('entregar_corrida', c.id, 'Entreguei', 1) + link(mapa(`${c.destino}, ${c.bairro}, ${c.municipio} ${c.uf}`), 'Mapa da entrega') + link(zap(c.telefone), 'WhatsApp do cliente');
   } else if (ativa) acoes = bt('adm_cancelar', c.id, 'Cancelar corrida');
-  const pessoa = e ? `<small>Entregador: ${esc(e.nome)}${tipo === 'restaurante' && deve && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
+  const pessoa = e ? `<small>Entregador: ${esc(e.nome)}, ${media(e)}${tipo === 'restaurante' && deve && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
   const passo = { aberta: 1, aceita: 2, coletada: 3 }[c.status];
   return `<article${ocupada ? ' class="ocupada"' : ''}><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados, c)}</small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
     (passo && !(tipo === 'entregador' && (ocupada || c.status === 'aberta')) ? `<div class="etapas" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= passo ? ' class="ok"' : ''}></i>`).join('')}</div>` : '') +
@@ -63,8 +66,8 @@ const ETAPAS = [
   ['aceita', 'Indo buscar', 'Entregador aceitou e vai até você'],
   ['coletada', 'Em entrega', 'Saiu com o pedido para o cliente'],
   ['entregue', 'Entregue', 'O cliente já recebeu']];
-const FILTROS = { aberta: c => c.status === 'aberta', aceita: c => c.status === 'aceita', coletada: c => c.status === 'coletada', entregue: c => c.status === 'entregue', pagar: falta, perdida: c => ['cancelada', 'expirada'].includes(c.status) };
-const NOMES = { ...Object.fromEntries(ETAPAS), pagar: 'Frete a pagar', perdida: 'Cancelados ou expirados' };
+const FILTROS = { aberta: c => c.status === 'aberta', aceita: c => c.status === 'aceita', coletada: c => c.status === 'coletada', entregue: c => c.status === 'entregue', pagar: falta, avaliar: c => c.status === 'entregue' && !c.nota, perdida: c => ['cancelada', 'expirada'].includes(c.status) };
+const NOMES = { ...Object.fromEntries(ETAPAS), pagar: 'Frete a pagar', avaliar: 'Entregas para avaliar', perdida: 'Cancelados ou expirados' };
 const AGORA = { aberta: 'Aguardando entregador', aceita: 'Entregador indo buscar', coletada: 'Em entrega', entregue: 'Entregue', cancelada: 'Cancelado', expirada: 'Expirou sem entregador' };
 const limpo = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const abertos = new Set();
@@ -77,18 +80,18 @@ function pedido(c) {
   const linha = passos.map(([t, q, f], i) => `<li class="${q || f ? 'ok' : ''}${i === (nivel ?? passos.length - 1) ? ' agora' : ''}">${t}<small>${q ? hora(q) : f ? 'Sem entrega' : 'Ainda não'}</small></li>`).join('');
   const frete = c.status !== 'entregue' ? (c.forma === 'empresa' ? 'Sua empresa paga depois da entrega' : 'O cliente paga na entrega') : c.forma === 'cliente' ? 'Pago pelo cliente' : c.pago ? 'Pago pela sua empresa' : 'Falta sua empresa pagar';
   const taxa = nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? `${R$(c.comissao)}, cobrada só no aceite` : 'Não cobrada';
-  const dados = [['Entregador responsável', e ? esc(e.nome) : 'Nenhum'], ['Telefone do entregador', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente)], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', `${esc(c.destino)}, ${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}`], ['Frete', `${R$(c.valor)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
+  const dados = [['Entregador responsável', e ? `${esc(e.nome)}<br>${media(e)}` : 'Nenhum'], ['Telefone do entregador', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente)], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', `${esc(c.destino)}, ${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}`], ['Frete', `${R$(c.valor)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
   if (falta(c) && e?.pix) dados.splice(2, 0, ['Chave Pix do entregador', esc(e.pix)]);
   const acoes = acoesEmpresa(c);
   return `<details class="pedido" data-pedido="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary><span><strong>Pedido ${c.codigo}</strong><small>${hora(c.criada)}</small></span><span><strong>${AGORA[c.status]}</strong><small>${falta(c) ? 'Frete a pagar' : e ? `Com ${esc(e.nome)}` : 'Sem entregador'}</small></span><span>${esc(c.cliente)}<small>${esc(c.bairro)}</small></span><span class="preco">${R$(c.valor)}</span></summary>` +
-    `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div></details>`;
+    `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${c.status === 'entregue' && e ? estrelas(c) : ''}${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div></details>`;
 }
 
 function painelEmpresa() {
   const periodo = $('periodo').value, r = d.resumo[periodo], n = { hoje: 1, d7: 7, d30: 30 }[periodo];
   const marca = k => `data-filtro="${k}" aria-pressed="${filtro === k}"`;
   $('pEtapas').innerHTML = ETAPAS.map(([k, t, x]) => `<button ${marca(k)}><b>${r[k]}</b><strong>${t}</strong><small>${x}</small></button>`).join('');
-  $('pOutros').innerHTML = `<button ${marca('')}>Todos: ${r.total}</button><button ${marca('pagar')}>Frete a pagar: ${r.pagar}</button><button ${marca('perdida')}>Cancelados ou expirados: ${r.perdida}</button>`;
+  $('pOutros').innerHTML = `<button ${marca('')}>Todos: ${r.total}</button><button ${marca('pagar')}>Frete a pagar: ${r.pagar}</button><button ${marca('avaliar')}>Para avaliar: ${r.avaliar}</button><button ${marca('perdida')}>Cancelados ou expirados: ${r.perdida}</button>`;
   $('pTotais').textContent = `Fretes das entregas concluídas: ${R$(r.fretes)}. Falta sua empresa pagar: ${R$(r.valor_pagar)}. Taxas do site: ${R$(r.taxas)}.`;
   const inicio = new Date(); inicio.setHours(0, 0, 0, 0); if (n) inicio.setDate(inicio.getDate() - n + 1);
   const q = limpo($('busca').value.trim());
@@ -126,6 +129,7 @@ const telas = {
   entregador() {
     $('eHoje').textContent = R$(d.ganho_hoje);
     $('eTxt').textContent = `hoje, ${R$(d.a_receber)} a receber`;
+    $('eNota').textContent = media(d.eu);
     $('eAviso').hidden = d.eu.aprovado;
     const abertas = d.corridas.filter(c => c.status === 'aberta').sort(antiga), hoje = new Date().toDateString();
     // Abertas por ordem de publicação; as já aceitas por outros vão para o fim, por ordem de aceite.
@@ -139,7 +143,7 @@ const telas = {
     $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
     $('aDias').innerHTML = d.dias.map(x => `<tr><td>${new Date(x.dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td>${x.n}</td><td>${R$(x.valor)}</td></tr>`).join('');
     const ent = d.perfis.filter(p => p.tipo === 'entregador').sort((a, b) => a.aprovado - b.aprovado), res = d.perfis.filter(p => p.tipo === 'restaurante');
-    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div></article>`).join('') || vazio('Nenhum entregador cadastrado.');
+    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${media(p)}</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div></article>`).join('') || vazio('Nenhum entregador cadastrado.');
     $('aRest').innerHTML = res.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas, ${esc(p.telefone)}</small></div><span class="preco">${R$(p.saldo)}</span></div><div class="acoes">${bt('credito', p.id, 'Adicionar crédito')}</div></article>`).join('') || vazio('Nenhum restaurante cadastrado.');
     lista('aCorridas', d.corridas.slice(0, 15), 'admin', 'Nenhuma corrida ainda.');
   },
@@ -188,6 +192,11 @@ document.querySelector('main').addEventListener('click', async e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
   const { acao, id } = b.dataset, c = d.corridas.find(c => c.id === id), p = d.perfis?.find(p => p.id === id);
   const confirma = (titulo, texto, sim, ok) => abrir({ titulo, texto, sim, fazer: () => agir(acao, { p_id: id }, ok) });
+  if (acao === 'avaliar') {
+    const nota = +b.dataset.nota;
+    try { await agir('avaliar_corrida', { p_id: id, p_nota: nota }, `Nota ${nota} registrada`); document.querySelector(`[data-id="${id}"][data-nota="${nota}"]`)?.focus({ preventScroll: true }); } catch (x) { toast(x.message); }
+    return;
+  }
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
   if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. Avise que você cancelou. A taxa do app volta para o seu crédito.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');

@@ -1,12 +1,12 @@
 // Duas fontes de dados com a mesma interface: demonstração e Supabase.
 // Ambas respondem a painel() e acao(nome, args); as regras oficiais estão em banco.sql.
 function criarDemo() {
-  const CHAVE = 'levai-demo-5', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-6', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
   function semente() {
-    const P = (id, tipo, nome, telefone, endereco, pix, saldo, aprovado) => ({ id, tipo, nome, telefone, endereco, pix, saldo, aprovado, municipio: tipo === 'admin' ? '' : id === 'e2' ? 'Niterói' : 'São Gonçalo', uf: tipo === 'admin' ? '' : 'RJ', avisos: true });
+    const P = (id, tipo, nome, telefone, endereco, pix, saldo, aprovado) => ({ id, tipo, nome, telefone, endereco, pix, saldo, aprovado, municipio: tipo === 'admin' ? '' : id === 'e2' ? 'Niterói' : 'São Gonçalo', uf: tipo === 'admin' ? '' : 'RJ', avisos: true, nota_soma: 0, nota_qtd: 0 });
     const perfis = [
       P('r1', 'restaurante', 'Pizzaria do Largo', '(00) 95550-0101', 'Rua das Palmeiras, 120, Centro', '', 2350, true),
       P('r2', 'restaurante', 'Marmita da Nice', '(00) 95550-0102', 'Av. Brasil, 845, Jardim América', '', 400, true),
@@ -25,6 +25,10 @@ function criarDemo() {
     C('r1', 'e2', 'coletada', 'Rua do Sol, 410, ap. 32', 'Boa Vista', 'Helena', 1000, 24, false, 'Interfone 32');
     C('r2', null, 'aberta', 'Rua Sete, 219', 'Centro', 'Paulo', 750, 6, false, '', 'cliente');
     C('r1', null, 'aberta', 'Av. das Acácias, 1500', 'Jardim América', 'Lívia', 1100, 2, false, 'Levar troco para R$ 100');
+    for (const c of corridas) if (c.status === 'entregue' && c.pago && c.codigo % 4) {
+      c.nota = c.codigo % 7 ? 5 : 4;
+      const e = perfis.find(p => p.id === c.entregador_id); e.nota_soma += c.nota; e.nota_qtd++;
+    }
     return { comissao: 50, perfis, corridas, n };
   }
   let mem;
@@ -66,6 +70,13 @@ function criarDemo() {
       if (!aberta) mexer(b, c, 1);
     },
     marcar_pago: (b, a) => troca(b, a.p_id, ['entregue'], { pago: true }, 'Só dá para pagar corrida entregue.', 'restaurante_id'),
+    avaliar_corrida(b, a) {
+      if (!(a.p_nota >= 1 && a.p_nota <= 5)) falha('Escolha de 1 a 5 estrelas.');
+      const c = troca(b, a.p_id, ['entregue'], {}, 'Só dá para avaliar corrida entregue da sua empresa.', 'restaurante_id');
+      const e = b.perfis.find(p => p.id === c.entregador_id);
+      e.nota_soma += a.p_nota - (c.nota || 0); if (!c.nota) e.nota_qtd++;
+      c.nota = a.p_nota;
+    },
     aceitar_corrida(b, a) {
       if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro ainda não está liberado.');
       if (b.corridas.filter(c => c.entregador_id === ID.entregador && ['aceita', 'coletada'].includes(c.status)).length >= 3) falha('Você já tem 3 corridas em andamento.');
@@ -98,7 +109,7 @@ function criarDemo() {
       const r = { eu, comissao: b.comissao };
       r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && (c.status === 'aberta' || (['aceita', 'coletada', 'entregue'].includes(c.status) && dia(c.criada) === hoje)))).map(c => {
         const ve = papel !== 'entregador' || c.entregador_id === eu.id;
-        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
+        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
       });
       const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
       if (papel === 'restaurante') {
@@ -107,7 +118,7 @@ function criarDemo() {
           const t = new Date(); t.setDate(t.getDate() - n + 1);
           const l = b.corridas.filter(c => c.restaurante_id === eu.id && (!n || dia(c.criada) >= dia(t))), de = (...x) => l.filter(c => x.includes(c.status));
           const pagar = de('entregue').filter(c => c.forma === 'empresa' && !c.pago);
-          return [k, { total: l.length, aberta: de('aberta').length, aceita: de('aceita').length, coletada: de('coletada').length, entregue: de('entregue').length, pagar: pagar.length, perdida: de('cancelada', 'expirada').length, valor_pagar: soma(pagar, 'valor'), fretes: soma(de('entregue'), 'valor'), taxas: soma(de('aceita', 'coletada', 'entregue'), 'comissao') }];
+          return [k, { total: l.length, aberta: de('aberta').length, aceita: de('aceita').length, coletada: de('coletada').length, entregue: de('entregue').length, pagar: pagar.length, avaliar: de('entregue').filter(c => !c.nota).length, perdida: de('cancelada', 'expirada').length, valor_pagar: soma(pagar, 'valor'), fretes: soma(de('entregue'), 'valor'), taxas: soma(de('aceita', 'coletada', 'entregue'), 'comissao') }];
         }));
       }
       else if (papel === 'entregador') {

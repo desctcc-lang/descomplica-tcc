@@ -18,6 +18,7 @@ create table public.perfis (
   -- Pode ficar negativo até R$ 2,00 em taxas a acertar.
   saldo integer not null default 0 check (saldo >= -200),
   aprovado boolean not null default false,
+  nota_soma integer not null default 0, nota_qtd integer not null default 0, -- estrelas recebidas pelo entregador
   criado timestamptz not null default now()
 );
 create table public.corridas (
@@ -36,6 +37,7 @@ create table public.corridas (
   status text not null default 'aberta'
     check (status in ('aberta','aceita','coletada','entregue','cancelada','expirada')),
   pago boolean not null default false,
+  nota smallint check (nota between 1 and 5), -- estrelas que a empresa deu ao entregador
   criada timestamptz not null default now(),
   aceita timestamptz, coletada timestamptz, entregue timestamptz
 );
@@ -192,6 +194,20 @@ begin
   if not found then raise exception 'Só dá para marcar corrida entregue com frete pago pela empresa.'; end if;
 end $$;
 
+-- Uma nota por corrida entregue, dada só pela empresa que pediu. Pode ser corrigida depois.
+create function public.avaliar_corrida(p_id uuid, p_nota integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas;
+begin
+  if p_nota is null or p_nota not between 1 and 5 then raise exception 'Escolha de 1 a 5 estrelas.'; end if;
+  select * into c from public.corridas
+    where id = p_id and restaurante_id = eu.id and status = 'entregue' for update;
+  if c.id is null then raise exception 'Só dá para avaliar corrida entregue da sua empresa.'; end if;
+  update public.corridas set nota = p_nota where id = c.id;
+  update public.perfis set nota_soma = nota_soma + p_nota - coalesce(c.nota, 0),
+    nota_qtd = nota_qtd + case when c.nota is null then 1 else 0 end where id = c.entregador_id;
+end $$;
+
 -- ---------- Entregador ----------
 -- O aceite desconta a taxa do app na mesma operação. Desistência e cancelamento devolvem.
 create function public.aceitar_corrida(p_id uuid) returns void
@@ -305,12 +321,14 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
-      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'coletada_em', c.coletada, 'minha', c.ve, 'entregue', c.entregue,
+      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'coletada_em', c.coletada,
+      'nota', case when eu.tipo <> 'entregador' then c.nota end, 'minha', c.ve, 'entregue', c.entregue,
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
       'telefone', case when c.ve then c.telefone end, 'obs', case when c.ve then c.obs end,
       'restaurante', jsonb_build_object('nome', p.nome, 'endereco', p.endereco, 'telefone', case when c.ve then p.telefone end),
-      'entregador', case when c.ve and e.id is not null then jsonb_build_object('nome', e.nome, 'telefone', e.telefone, 'pix', e.pix) end
+      'entregador', case when c.ve and e.id is not null then jsonb_build_object('nome', e.nome, 'telefone', e.telefone, 'pix', e.pix,
+        'nota_soma', e.nota_soma, 'nota_qtd', e.nota_qtd) end
     ) order by c.criada desc)
     from (select x.*, (eu.tipo = 'admin' or x.restaurante_id = eu.id or x.entregador_id is not distinct from eu.id) as ve
           from public.corridas x
@@ -328,6 +346,7 @@ begin
         'aberta', count(*) filter (where status = 'aberta'), 'aceita', count(*) filter (where status = 'aceita'),
         'coletada', count(*) filter (where status = 'coletada'), 'entregue', count(*) filter (where status = 'entregue'),
         'pagar', count(*) filter (where status = 'entregue' and forma = 'empresa' and not pago),
+        'avaliar', count(*) filter (where status = 'entregue' and nota is null),
         'perdida', count(*) filter (where status in ('cancelada','expirada')),
         'valor_pagar', coalesce(sum(valor) filter (where status = 'entregue' and forma = 'empresa' and not pago),0),
         'fretes', coalesce(sum(valor) filter (where status = 'entregue'),0),
@@ -366,7 +385,7 @@ revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), p
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','aceitar_corrida','desistir_corrida',
+    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
