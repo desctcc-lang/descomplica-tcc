@@ -63,7 +63,7 @@ const falta = c => c.forma === 'empresa' && c.status === 'entregue' && !c.pago;
 function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
   $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy depois da entrega.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
-    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`;
+    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se você cancelar em até 2 minutos do aceite ou se o motoboy desistir. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`;
 }
 
 // ---------- Painel de pedidos da empresa ----------
@@ -85,7 +85,7 @@ function pedido(c) {
   if (nivel === undefined) passos = [...passos.filter(p => p[1]), [AGORA[c.status], null, 1]];
   const linha = passos.map(([t, q, f], i) => `<li class="${q || f ? 'ok' : ''}${i === (nivel ?? passos.length - 1) ? ' agora' : ''}">${t}<small>${q ? hora(q) : f ? 'Sem entrega' : 'Ainda não'}</small></li>`).join('');
   const frete = c.status !== 'entregue' ? (c.forma === 'empresa' ? 'Sua empresa paga depois da entrega' : 'O cliente paga na entrega') : c.forma === 'cliente' ? 'Pago pelo cliente' : c.pago ? 'Pago pela sua empresa' : 'Falta sua empresa pagar';
-  const taxa = nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? `${R$(c.comissao)}, cobrada só no aceite` : 'Não cobrada';
+  const taxa = nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? `${R$(c.comissao)}, cobrada só no aceite` : c.taxa_cobrada ? `${R$(c.comissao)}, cobrada por cancelamento após 2 minutos do aceite` : 'Não cobrada';
   const dados = [['Entregador responsável', e ? `${esc(e.nome)}<br>${media(e)}` : 'Nenhum'], ['Telefone do entregador', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente)], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', `${esc(c.destino)}, ${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}`], ['Frete', `${R$(c.valor)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
   if (falta(c) && e?.pix) dados.splice(2, 0, ['Chave Pix do entregador', esc(e.pix)]);
   const acoes = acoesEmpresa(c);
@@ -210,7 +210,7 @@ document.querySelector('main').addEventListener('click', async e => {
     return;
   }
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
-  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. Avise que você cancelou. A taxa do app volta para o seu crédito.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
+  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. ${Date.now() - new Date(c.aceita_em) < 120000 ? 'Se cancelar em até 2 minutos do aceite, a taxa volta para o seu crédito.' : `Passaram 2 minutos do aceite, então a taxa de ${R$(c.comissao)} não volta.`} Se o motoboy não puder ir, peça para ele tocar em Desistir: a corrida volta para a lista sem custo.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros entregadores.', 'Desistir', 'Corrida devolvida');
   if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : `A empresa verá que precisa pagar ${R$(c.valor)} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', 'Entrega concluída');

@@ -1,7 +1,7 @@
 // Duas fontes de dados com a mesma interface: demonstração e Supabase.
 // Ambas respondem a painel() e acao(nome, args); as regras oficiais estão em banco.sql.
 function criarDemo() {
-  const CHAVE = 'levai-demo-7', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-8', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
@@ -15,7 +15,7 @@ function criarDemo() {
       P('e3', 'entregador', 'Duda Lima', '(00) 95550-0203', '', 'duda@exemplo.com', 0, false),
       P('a1', 'admin', 'Dono do app', '', '', '', 0, true)];
     let n = 100; const corridas = [];
-    const C = (r, e, status, destino, bairro, cliente, valor, min, pago, obs = '', forma = 'empresa') => corridas.unshift({ id: 'c' + ++n, codigo: n, restaurante_id: r, entregador_id: e, status, destino, bairro, municipio: 'São Gonçalo', uf: 'RJ', avisados: 1, cliente, telefone: '(00) 95550-0300', obs, valor, comissao: 50, forma, pago, criada: atras(min), aceita_em: e ? atras(min - 2) : null, coletada_em: ['coletada', 'entregue'].includes(status) ? atras(min - 12) : null, entregue: status === 'entregue' ? atras(min - 30) : null });
+    const C = (r, e, status, destino, bairro, cliente, valor, min, pago, obs = '', forma = 'empresa') => corridas.unshift({ id: 'c' + ++n, codigo: n, restaurante_id: r, entregador_id: e, status, destino, bairro, municipio: 'São Gonçalo', uf: 'RJ', avisados: 1, cliente, telefone: '(00) 95550-0300', obs, valor, comissao: 50, forma, pago, criada: atras(min), aceita_em: e ? atras(min - 2) : null, coletada_em: ['coletada', 'entregue'].includes(status) ? atras(min - 12) : null, entregue: status === 'entregue' ? atras(min - 30) : null, cobrada: status === 'entregue' ? atras(min - 30) : null });
     for (let d = 6; d >= 1; d--) for (let i = 0; i < [5, 8, 7, 4, 6, 9][d - 1]; i++)
       C(i % 3 ? 'r1' : 'r2', i % 2 ? 'e1' : 'e2', 'entregue', `Rua das Flores, ${100 + i * 37}`, ['Centro', 'Vila Nova', 'Jardim América'][i % 3], ['Ana', 'Bruno', 'Carla', 'Davi'][i % 4], 700 + i % 4 * 100, d * 1440 + i * 12, true);
     C('r1', 'e1', 'entregue', 'Rua Ipê, 88', 'Vila Nova', 'Marcos', 900, 75, false);
@@ -67,9 +67,9 @@ function criarDemo() {
       return avisados;
     },
     cancelar_corrida(b, a) {
-      const aceita = b.corridas.find(c => c.id === a.p_id)?.status === 'aceita';
+      const x = b.corridas.find(c => c.id === a.p_id), aceita = x?.status === 'aceita', cedo = aceita && Date.now() - new Date(x.aceita_em) < 120000;
       const c = troca(b, a.p_id, ['aberta', 'aceita'], { status: 'cancelada' }, 'Essa corrida não pode mais ser cancelada.', 'restaurante_id');
-      if (aceita) mexer(b, c, 1);
+      if (cedo) mexer(b, c, 1); else if (aceita) c.cobrada = atras(0);
     },
     adm_cancelar(b, a) {
       const aberta = b.corridas.find(c => c.id === a.p_id)?.status === 'aberta';
@@ -109,7 +109,7 @@ function criarDemo() {
     desistir_corrida: (b, a) => mexer(b, troca(b, a.p_id, ['aceita'], { status: 'aberta', entregador_id: null }, 'Você não pode mais desistir dessa corrida.', 'entregador_id'), 1),
     coletar_corrida: (b, a) => troca(b, a.p_id, ['aceita'], { status: 'coletada', coletada_em: atras(0) }, mudou, 'entregador_id'),
     entregar_corrida(b, a) {
-      const c = troca(b, a.p_id, ['coletada'], { status: 'entregue', entregue: atras(0) }, mudou, 'entregador_id');
+      const c = troca(b, a.p_id, ['coletada'], { status: 'entregue', entregue: atras(0), cobrada: atras(0) }, mudou, 'entregador_id');
       c.pago = c.forma === 'cliente';
     },
     salvar_perfil: (b, a) => Object.assign(b.perfis.find(p => p.id === ID[papel]), { nome: a.p_nome, telefone: a.p_telefone, endereco: a.p_endereco, pix: a.p_pix, municipio: a.p_municipio, uf: a.p_uf, avisos: a.p_avisos }),
@@ -133,7 +133,7 @@ function criarDemo() {
       const r = { eu, comissao: b.comissao };
       r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && ((c.status === 'aberta' && (!exclusiva(c) || ehFav(b, c.restaurante_id, eu.id))) || (['aceita', 'coletada', 'entregue'].includes(c.status) && dia(c.criada) === hoje)))).map(c => {
         const ve = papel !== 'entregador' || c.entregador_id === eu.id;
-        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, exclusiva: exclusiva(c), nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
+        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, taxa_cobrada: !!c.cobrada, exclusiva: exclusiva(c), nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
       });
       const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
       if (papel === 'restaurante') {
@@ -143,15 +143,16 @@ function criarDemo() {
           const t = new Date(); t.setDate(t.getDate() - n + 1);
           const l = b.corridas.filter(c => c.restaurante_id === eu.id && (!n || dia(c.criada) >= dia(t))), de = (...x) => l.filter(c => x.includes(c.status));
           const pagar = de('entregue').filter(c => c.forma === 'empresa' && !c.pago);
-          return [k, { total: l.length, aberta: de('aberta').length, aceita: de('aceita').length, coletada: de('coletada').length, entregue: de('entregue').length, pagar: pagar.length, avaliar: de('entregue').filter(c => !c.nota).length, perdida: de('cancelada', 'expirada').length, valor_pagar: soma(pagar, 'valor'), fretes: soma(de('entregue'), 'valor'), taxas: soma(de('aceita', 'coletada', 'entregue'), 'comissao') }];
+          return [k, { total: l.length, aberta: de('aberta').length, aceita: de('aceita').length, coletada: de('coletada').length, entregue: de('entregue').length, pagar: pagar.length, avaliar: de('entregue').filter(c => !c.nota).length, perdida: de('cancelada', 'expirada').length, valor_pagar: soma(pagar, 'valor'), fretes: soma(de('entregue'), 'valor'), taxas: soma(l.filter(c => ['aceita', 'coletada'].includes(c.status) || c.cobrada), 'comissao') }];
         }));
       }
       else if (papel === 'entregador') {
         const m = fim.filter(c => c.entregador_id === eu.id);
         Object.assign(r, { ganho_hoje: soma(deHoje(m), 'valor'), a_receber: soma(m.filter(c => !c.pago), 'valor'), feitas: m.length });
       } else {
-        Object.assign(r, { com_hoje: soma(deHoje(fim), 'comissao'), com_mes: soma(fim.filter(c => dia(c.entregue).slice(0, 7) === hoje.slice(0, 7)), 'comissao'), com_total: soma(fim, 'comissao'), feitas: fim.length });
-        r.dias = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(); t.setDate(t.getDate() - i); const l = fim.filter(c => dia(c.entregue) === dia(t)); return { dia: dia(t), n: l.length, valor: soma(l, 'comissao') }; });
+        const cob = b.corridas.filter(c => c.cobrada), quando = (l, t) => l.filter(c => dia(c.cobrada).startsWith(t));
+        Object.assign(r, { com_hoje: soma(quando(cob, hoje), 'comissao'), com_mes: soma(quando(cob, hoje.slice(0, 7)), 'comissao'), com_total: soma(cob, 'comissao'), feitas: fim.length });
+        r.dias = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(); t.setDate(t.getDate() - i); const l = quando(cob, dia(t)); return { dia: dia(t), n: l.filter(c => c.status === 'entregue').length, valor: soma(l, 'comissao') }; });
         r.perfis = b.perfis.filter(p => p.tipo !== 'admin').map(p => ({ ...p, feitas: fim.filter(c => c.restaurante_id === p.id || c.entregador_id === p.id).length }));
       }
       return r;

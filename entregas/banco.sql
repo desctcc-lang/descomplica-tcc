@@ -41,7 +41,8 @@ create table public.corridas (
   pago boolean not null default false,
   nota smallint check (nota between 1 and 5), -- estrelas que a empresa deu ao entregador
   criada timestamptz not null default now(),
-  aceita timestamptz, coletada timestamptz, entregue timestamptz
+  aceita timestamptz, coletada timestamptz, entregue timestamptz,
+  cobrada timestamptz -- quando a taxa ficou definitiva: na entrega ou no cancelamento tardio
 );
 create index on public.corridas (status, criada);
 create index on public.corridas (restaurante_id, criada desc);
@@ -206,6 +207,8 @@ begin
   return n;
 end $$;
 
+-- A taxa só volta se a empresa cancelar em até 2 minutos do aceite. Depois disso ela fica com o site,
+-- para evitar aceite, combinação por fora e cancelamento.
 create function public.cancelar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas;
@@ -213,8 +216,9 @@ begin
   select * into c from public.corridas
     where id = p_id and restaurante_id = eu.id and status in ('aberta','aceita') for update;
   if c.id is null then raise exception 'Essa corrida não pode mais ser cancelada.'; end if;
-  update public.corridas set status = 'cancelada' where id = c.id;
-  if c.status = 'aceita' then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
+  update public.corridas set status = 'cancelada',
+    cobrada = case when c.status = 'aceita' and c.aceita <= now() - interval '2 minutes' then now() end where id = c.id;
+  if c.status = 'aceita' and c.aceita > now() - interval '2 minutes' then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
 end $$;
 
 create function public.marcar_pago(p_id uuid) returns void
@@ -278,7 +282,7 @@ begin
 end $$;
 
 -- ---------- Entregador ----------
--- O aceite desconta a taxa do app na mesma operação. Desistência e cancelamento devolvem.
+-- O aceite desconta a taxa do app na mesma operação. Desistência do entregador devolve.
 create function public.aceitar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('entregador'); c public.corridas;
@@ -319,7 +323,7 @@ language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('entregador');
 begin
   -- Na cobrança do cliente, concluir a entrega confirma que o entregador recebeu o frete.
-  update public.corridas set status = 'entregue', entregue = now(), pago = (forma = 'cliente')
+  update public.corridas set status = 'entregue', entregue = now(), cobrada = now(), pago = (forma = 'cliente')
     where id = p_id and entregador_id = eu.id and status = 'coletada';
   if not found then raise exception 'Essa corrida mudou de situação.'; end if;
 end $$;
@@ -392,7 +396,7 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
-      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'libera_em', c.libera_em, 'exclusiva', c.status = 'aberta' and c.libera_em > now(), 'aceita_em', c.aceita, 'coletada_em', c.coletada,
+      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'taxa_cobrada', c.cobrada is not null, 'criada', c.criada, 'libera_em', c.libera_em, 'exclusiva', c.status = 'aberta' and c.libera_em > now(), 'aceita_em', c.aceita, 'coletada_em', c.coletada,
       'nota', case when eu.tipo <> 'entregador' then c.nota end, 'minha', c.ve, 'entregue', c.entregue,
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
@@ -425,7 +429,7 @@ begin
         'perdida', count(*) filter (where status in ('cancelada','expirada')),
         'valor_pagar', coalesce(sum(valor) filter (where status = 'entregue' and forma = 'empresa' and not pago),0),
         'fretes', coalesce(sum(valor) filter (where status = 'entregue'),0),
-        'taxas', coalesce(sum(comissao) filter (where status in ('aceita','coletada','entregue')),0))
+        'taxas', coalesce(sum(comissao) filter (where status in ('aceita','coletada') or cobrada is not null),0))
       from public.corridas where restaurante_id = eu.id
         and (k.dias is null or (criada at time zone 'America/Sao_Paulo')::date > hoje - k.dias)))
       from (values ('hoje',1),('d7',7),('d30',30),('tudo',null)) as k(nome, dias)));
@@ -438,14 +442,14 @@ begin
       from public.corridas where entregador_id = eu.id and status = 'entregue');
   else
     r := r || (select jsonb_build_object(
-      'com_hoje', coalesce(sum(comissao) filter (where (entregue at time zone 'America/Sao_Paulo')::date = hoje),0),
-      'com_mes', coalesce(sum(comissao) filter (where date_trunc('month', entregue at time zone 'America/Sao_Paulo') = date_trunc('month', hoje::timestamp)),0),
-      'com_total', coalesce(sum(comissao),0), 'feitas', count(*))
-      from public.corridas where status = 'entregue');
+      'com_hoje', coalesce(sum(comissao) filter (where (cobrada at time zone 'America/Sao_Paulo')::date = hoje),0),
+      'com_mes', coalesce(sum(comissao) filter (where date_trunc('month', cobrada at time zone 'America/Sao_Paulo') = date_trunc('month', hoje::timestamp)),0),
+      'com_total', coalesce(sum(comissao),0), 'feitas', count(*) filter (where status = 'entregue'))
+      from public.corridas where cobrada is not null);
     r := r || jsonb_build_object('dias', (select jsonb_agg(jsonb_build_object('dia', d.dia, 'n', d.n, 'valor', d.v) order by d.dia desc)
-      from (select g::date as dia, count(c.id) as n, coalesce(sum(c.comissao),0) as v
+      from (select g::date as dia, count(c.id) filter (where c.status = 'entregue') as n, coalesce(sum(c.comissao),0) as v
         from generate_series(hoje - 6, hoje, interval '1 day') g
-        left join public.corridas c on c.status = 'entregue' and (c.entregue at time zone 'America/Sao_Paulo')::date = g::date
+        left join public.corridas c on (c.cobrada at time zone 'America/Sao_Paulo')::date = g::date
         group by 1) d));
     r := r || jsonb_build_object('perfis', coalesce((select jsonb_agg(to_jsonb(p) ||
       jsonb_build_object('feitas', (select count(*) from public.corridas c
