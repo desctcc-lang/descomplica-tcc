@@ -14,7 +14,8 @@ create table public.perfis (
   pix text not null default '',
   municipio text not null default '', uf text not null default '',
   avisos boolean not null default true, -- entregador aceita receber e-mail de corrida nova
-  -- Pode ficar negativo até R$ 10,00, só por taxas de corridas pagas fora do saldo.
+  -- Crédito só para as taxas do app. O frete nunca passa por aqui.
+  -- Pode ficar negativo até R$ 10,00 em taxas a acertar.
   saldo integer not null default 0 check (saldo >= -1000),
   aprovado boolean not null default false,
   criado timestamptz not null default now()
@@ -30,10 +31,8 @@ create table public.corridas (
   cliente text not null, telefone text not null default '', obs text not null default '',
   valor integer not null check (valor between 100 and 50000),
   comissao integer not null check (comissao >= 0),
-  -- saldo: o app desconta frete + taxa. pix: a empresa paga o entregador, e o app desconta só a taxa.
-  -- cliente: o entregador recebe o frete do cliente na entrega, e o app desconta só a taxa da empresa.
-  forma text not null default 'saldo' check (forma in ('saldo','pix','cliente')),
-  custo integer not null generated always as (comissao + case when forma = 'saldo' then valor else 0 end) stored,
+  -- Quem paga o frete direto ao entregador. O site só registra a escolha.
+  forma text not null check (forma in ('empresa','cliente')),
   status text not null default 'aberta'
     check (status in ('aberta','aceita','coletada','entregue','cancelada')),
   pago boolean not null default false,
@@ -125,7 +124,7 @@ begin
         'subject', format('Nova corrida em %s: R$ %s', c.municipio, replace(to_char(c.valor / 100.0, 'FM99990.00'), '.', ',')),
         'textContent', format(E'Olá, %s.\n\nTem corrida nova em %s/%s.\n\nColeta: %s\nBairro da entrega: %s\nValor: R$ %s\nPagamento: %s\n\nA corrida fica com quem aceitar primeiro: %s\n\nPara parar de receber estes avisos, abra Meus dados no site.',
           e.nome, c.municipio, c.uf, c.empresa, c.bairro, replace(to_char(c.valor / 100.0, 'FM99990.00'), '.', ','),
-          case c.forma when 'saldo' then 'saldo do app' when 'pix' then 'Pix direto da empresa' else 'você recebe do cliente na entrega' end, a.site)),
+          case c.forma when 'empresa' then 'a empresa paga direto a você' else 'você recebe do cliente na entrega' end, a.site)),
       timeout_milliseconds := 10000);
     n := n + 1;
   end loop;
@@ -150,12 +149,10 @@ begin
   if p_valor is null or p_valor not between 100 and 50000
     then raise exception 'O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.'; end if;
   select comissao into c from public.ajustes;
-  if p_forma is null or p_forma not in ('saldo','pix','cliente') then raise exception 'Escolha a forma de pagamento.'; end if;
-  select coalesce(sum(custo),0) into reservado from public.corridas
+  if p_forma is null or p_forma not in ('empresa','cliente') then raise exception 'Escolha quem paga o frete.'; end if;
+  select coalesce(sum(comissao),0) into reservado from public.corridas
     where restaurante_id = eu.id and status = 'aberta';
-  if p_forma = 'saldo' and eu.saldo - reservado < p_valor + c then
-    raise exception 'Saldo insuficiente para o frete e a taxa. Recarregue ou escolha outra forma de pagamento.'; end if;
-  if p_forma <> 'saldo' and eu.saldo - reservado - c < -1000 then
+  if eu.saldo - reservado - c < -1000 then
     raise exception 'Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
   insert into public.corridas (restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
   values (eu.id, left(trim(p_destino),200), left(trim(p_bairro),80), left(trim(p_cliente),80),
@@ -174,7 +171,7 @@ begin
     where id = p_id and restaurante_id = eu.id and status in ('aberta','aceita') for update;
   if c.id is null then raise exception 'Essa corrida não pode mais ser cancelada.'; end if;
   update public.corridas set status = 'cancelada' where id = c.id;
-  if c.status = 'aceita' then update public.perfis set saldo = saldo + c.custo where id = c.restaurante_id; end if;
+  if c.status = 'aceita' then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
 end $$;
 
 create function public.marcar_pago(p_id uuid) returns void
@@ -182,12 +179,12 @@ language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('restaurante');
 begin
   update public.corridas set pago = true
-    where id = p_id and restaurante_id = eu.id and status = 'entregue' and forma = 'pix';
-  if not found then raise exception 'Só dá para marcar corrida entregue e paga com Pix direto.'; end if;
+    where id = p_id and restaurante_id = eu.id and status = 'entregue' and forma = 'empresa';
+  if not found then raise exception 'Só dá para marcar corrida entregue com frete pago pela empresa.'; end if;
 end $$;
 
 -- ---------- Entregador ----------
--- O aceite desconta o custo da empresa na mesma operação. Desistência e cancelamento devolvem.
+-- O aceite desconta a taxa do app na mesma operação. Desistência e cancelamento devolvem.
 create function public.aceitar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('entregador'); c public.corridas;
@@ -199,7 +196,7 @@ begin
   update public.corridas set status = 'aceita', entregador_id = eu.id, aceita = now()
     where id = p_id and status = 'aberta' returning * into c;
   if c.id is null then raise exception 'Outro entregador já pegou essa corrida.'; end if;
-  update public.perfis set saldo = saldo - c.custo where id = c.restaurante_id;
+  update public.perfis set saldo = saldo - c.comissao where id = c.restaurante_id;
 end $$;
 
 create function public.desistir_corrida(p_id uuid) returns void
@@ -209,7 +206,7 @@ begin
   update public.corridas set status = 'aberta', entregador_id = null, aceita = null
     where id = p_id and entregador_id = eu.id and status = 'aceita' returning * into c;
   if c.id is null then raise exception 'Você não pode mais desistir dessa corrida.'; end if;
-  update public.perfis set saldo = saldo + c.custo where id = c.restaurante_id;
+  update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id;
 end $$;
 
 create function public.coletar_corrida(p_id uuid) returns void
@@ -252,7 +249,7 @@ begin
   if p_valor is null or p_valor = 0 or abs(p_valor) > 1000000 then raise exception 'Informe um valor válido.'; end if;
   perform 1 from public.perfis where id = p_id and tipo = 'restaurante' for update;
   if not found then raise exception 'Restaurante não encontrado.'; end if;
-  select coalesce(sum(custo),0) into reservado from public.corridas
+  select coalesce(sum(comissao),0) into reservado from public.corridas
     where restaurante_id = p_id and status = 'aberta';
   update public.perfis set saldo = saldo + p_valor where id = p_id and (p_valor > 0 or saldo + p_valor >= reservado);
   if not found then raise exception 'O saldo ficaria menor que o reservado para corridas abertas.'; end if;
@@ -268,20 +265,7 @@ begin
   select * into c from public.corridas where id = p_id and status in ('aberta','aceita','coletada') for update;
   if c.id is null then raise exception 'Essa corrida já foi encerrada.'; end if;
   update public.corridas set status = 'cancelada' where id = c.id;
-  if c.status <> 'aberta' then update public.perfis set saldo = saldo + c.custo where id = c.restaurante_id; end if;
-end $$;
-
--- Registra o Pix que o admin fez ao entregador. p_valor é o total visto na tela:
--- se entrou outra entrega no meio do caminho, nada é marcado como pago.
-create function public.adm_repassar(p_id uuid, p_valor integer) returns void
-language plpgsql security definer set search_path = '' as $$
-declare total integer;
-begin
-  perform public.levai_eu('admin');
-  with pagas as (update public.corridas set pago = true
-    where entregador_id = p_id and status = 'entregue' and forma = 'saldo' and not pago returning valor)
-  select coalesce(sum(valor),0) into total from pagas;
-  if total = 0 or total is distinct from p_valor then raise exception 'O total mudou. Confira o valor e tente de novo.'; end if;
+  if c.status <> 'aberta' then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
 end $$;
 
 create function public.adm_situacao(p_id uuid, p_aprovado boolean) returns void
@@ -325,7 +309,7 @@ begin
     join public.perfis p on p.id = c.restaurante_id
     left join public.perfis e on e.id = c.entregador_id), '[]'));
   if eu.tipo = 'restaurante' then
-    r := r || jsonb_build_object('reservado', (select coalesce(sum(custo),0) from public.corridas
+    r := r || jsonb_build_object('reservado', (select coalesce(sum(comissao),0) from public.corridas
       where restaurante_id = eu.id and status = 'aberta'));
   elsif eu.tipo = 'entregador' then
     r := r || (select jsonb_build_object(
@@ -336,8 +320,7 @@ begin
     r := r || (select jsonb_build_object(
       'com_hoje', coalesce(sum(comissao) filter (where (entregue at time zone 'America/Sao_Paulo')::date = hoje),0),
       'com_mes', coalesce(sum(comissao) filter (where date_trunc('month', entregue at time zone 'America/Sao_Paulo') = date_trunc('month', hoje::timestamp)),0),
-      'com_total', coalesce(sum(comissao),0),
-      'repasses', coalesce(sum(valor) filter (where forma = 'saldo' and not pago),0), 'feitas', count(*))
+      'com_total', coalesce(sum(comissao),0), 'feitas', count(*))
       from public.corridas where status = 'entregue');
     r := r || jsonb_build_object('dias', (select jsonb_agg(jsonb_build_object('dia', d.dia, 'n', d.n, 'valor', d.v) order by d.dia desc)
       from (select g::date as dia, count(c.id) as n, coalesce(sum(c.comissao),0) as v
@@ -345,8 +328,7 @@ begin
         left join public.corridas c on c.status = 'entregue' and (c.entregue at time zone 'America/Sao_Paulo')::date = g::date
         group by 1) d));
     r := r || jsonb_build_object('perfis', coalesce((select jsonb_agg(to_jsonb(p) ||
-      jsonb_build_object('a_repassar', (select coalesce(sum(c.valor),0) from public.corridas c
-        where c.entregador_id = p.id and c.status = 'entregue' and c.forma = 'saldo' and not c.pago), 'feitas', (select count(*) from public.corridas c
+      jsonb_build_object('feitas', (select count(*) from public.corridas c
         where c.status = 'entregue' and p.id in (c.restaurante_id, c.entregador_id))) order by p.nome)
       from public.perfis p where p.tipo <> 'admin'), '[]'));
   end if;
@@ -359,7 +341,7 @@ revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), p
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
     and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','aceitar_corrida','desistir_corrida',
-      'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_repassar','adm_situacao','adm_comissao','painel')
+      'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);

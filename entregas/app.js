@@ -23,21 +23,20 @@ const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador
 
 function cartao(c, tipo) {
   const ativa = ATIVAS.includes(c.status), e = c.entregador, r = c.restaurante;
-  const noSaldo = c.forma === 'saldo', deve = c.status === 'entregue' && !c.pago;
-  const falta = noSaldo ? { restaurante: 'Entregue, paga pelo saldo', entregador: 'Entregue, aguardando repasse do app', admin: 'Entregue, falta repassar' }[tipo] : 'Entregue, falta o Pix da empresa';
-  const situacao = c.status === 'entregue' ? (c.pago ? (c.forma === 'cliente' ? 'Entregue, frete pago pelo cliente' : 'Entregue e paga') : falta) : STATUS[c.status];
-  const forma = noSaldo ? (c.status === 'aberta' ? 'Pagamento pelo saldo, já reservado' : c.status === 'cancelada' ? 'Saldo liberado' : 'Pagamento pelo saldo, já descontado') : c.forma === 'pix' ? 'Pagamento por Pix direto da empresa' : tipo === 'entregador' && c.status !== 'entregue' ? `Receba ${R$(c.valor)} do cliente na entrega` : 'Cobrança do cliente na entrega';
+  const daEmpresa = c.forma === 'empresa', deve = daEmpresa && c.status === 'entregue' && !c.pago;
+  const situacao = c.status !== 'entregue' ? STATUS[c.status] : !daEmpresa ? 'Entregue, frete pago pelo cliente' : c.pago ? 'Entregue, frete pago' : 'Entregue, falta a empresa pagar o frete';
+  const forma = daEmpresa ? 'Empresa paga o frete direto ao motoboy' : tipo === 'entregador' && c.status !== 'entregue' ? `Receba ${R$(c.valor)} do cliente na entrega` : 'Cliente paga o frete na entrega';
   let acoes = '';
   if (tipo === 'restaurante') {
     if (e && ativa) acoes += link(zap(e.telefone), 'WhatsApp do entregador');
     if (['aberta', 'aceita'].includes(c.status)) acoes += bt('cancelar_corrida', c.id, 'Cancelar');
-    if (deve && !noSaldo) acoes += (e?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1);
+    if (deve) acoes += (e?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1);
   } else if (tipo === 'entregador') {
     if (c.status === 'aberta') acoes = bt('aceitar_corrida', c.id, 'Aceitar corrida', 1);
     if (c.status === 'aceita') acoes = bt('coletar_corrida', c.id, 'Peguei o pedido', 1) + link(mapa(r.endereco), 'Mapa da coleta') + link(zap(r.telefone), 'WhatsApp do restaurante') + bt('desistir_corrida', c.id, 'Desistir');
     if (c.status === 'coletada') acoes = bt('entregar_corrida', c.id, 'Entreguei', 1) + link(mapa(`${c.destino}, ${c.bairro}, ${c.municipio} ${c.uf}`), 'Mapa da entrega') + link(zap(c.telefone), 'WhatsApp do cliente');
-  } else if (ativa) acoes = bt('adm_cancelar', c.id, 'Cancelar e devolver saldo');
-  const pessoa = e ? `<small>Entregador: ${esc(e.nome)}${tipo === 'restaurante' && deve && !noSaldo && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
+  } else if (ativa) acoes = bt('adm_cancelar', c.id, 'Cancelar corrida');
+  const pessoa = e ? `<small>Entregador: ${esc(e.nome)}${tipo === 'restaurante' && deve && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
   const passo = { aberta: 1, aceita: 2, coletada: 3 }[c.status];
   return `<article><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados, c)}</small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
     (passo ? `<div class="etapas" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= passo ? ' class="ok"' : ''}></i>`).join('')}</div>` : '') +
@@ -46,21 +45,18 @@ function cartao(c, tipo) {
 }
 const lista = (id, l, tipo, txt) => { $(id).innerHTML = l.length ? l.map(c => cartao(c, tipo)).join('') : vazio(txt); };
 
-const falta = c => c.forma === 'pix' && c.status === 'entregue' && !c.pago;
+const falta = c => c.forma === 'empresa' && c.status === 'entregue' && !c.pago;
 function notaForma() {
-  const v = centavos($('valor').value), taxa = R$(d.comissao);
-  const semSaldo = `No aceite, o app desconta do seu saldo só a taxa de ${taxa}. Sem saldo, ela fica em aberto até o limite de R$ 10,00.`;
-  $('rNota').textContent = $('forma').value === 'saldo'
-    ? `No aceite, o app desconta ${v > 0 ? `${R$(v + d.comissao)}: ${R$(v)} do frete e ${taxa} de taxa` : `o frete e a taxa de ${taxa}`}. Se a corrida for cancelada antes da coleta, o valor volta.`
-    : $('forma').value === 'pix' ? `Você paga o entregador depois da entrega. ${semSaldo}`
-    : `O entregador recebe ${v > 0 ? R$(v) : 'o frete'} do cliente na entrega. Avise o cliente antes. ${semSaldo}`;
+  const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
+  $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy depois da entrega.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
+    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Sem crédito, ela fica em aberto até o limite de R$ 10,00.`;
 }
 
 const telas = {
   restaurante() {
     const livre = d.eu.saldo - d.reservado;
     $('rSaldo').textContent = R$(Math.abs(livre));
-    $('rSaldoTxt').textContent = (livre < 0 ? 'em taxas a acertar' : 'de saldo livre') + (d.reservado ? `, ${R$(d.reservado)} reservados` : '');
+    $('rSaldoTxt').textContent = (livre < 0 ? 'em taxas a acertar' : 'de crédito para taxas') + (d.reservado ? `, ${R$(d.reservado)} reservados` : '');
     if (!$('municipio').value && !$('uf').value) { $('municipio').value = d.eu.municipio; $('uf').value = d.eu.uf; }
     notaForma();
     lista('rAtivas', d.corridas.filter(c => ATIVAS.includes(c.status)), 'restaurante', 'Nenhuma corrida em andamento.');
@@ -78,11 +74,11 @@ const telas = {
   },
   admin() {
     $('btnComissao').textContent = `Taxa por corrida: ${R$(d.comissao)}`;
-    $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)], ['A repassar', R$(d.repasses)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
+    $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
     $('aDias').innerHTML = d.dias.map(x => `<tr><td>${new Date(x.dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td>${x.n}</td><td>${R$(x.valor)}</td></tr>`).join('');
     const ent = d.perfis.filter(p => p.tipo === 'entregador').sort((a, b) => a.aprovado - b.aprovado), res = d.perfis.filter(p => p.tipo === 'restaurante');
-    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div>${p.a_repassar ? `<div class="acoes">${bt('repassar', p.id, `Repassar ${R$(p.a_repassar)}`, 1)}</div>` : ''}</article>`).join('') || vazio('Nenhum entregador cadastrado.');
-    $('aRest').innerHTML = res.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas, ${esc(p.telefone)}</small></div><span class="preco">${R$(p.saldo)}</span></div><div class="acoes">${bt('credito', p.id, 'Adicionar saldo')}</div></article>`).join('') || vazio('Nenhum restaurante cadastrado.');
+    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div></article>`).join('') || vazio('Nenhum entregador cadastrado.');
+    $('aRest').innerHTML = res.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas, ${esc(p.telefone)}</small></div><span class="preco">${R$(p.saldo)}</span></div><div class="acoes">${bt('credito', p.id, 'Adicionar crédito')}</div></article>`).join('') || vazio('Nenhum restaurante cadastrado.');
     lista('aCorridas', d.corridas.slice(0, 15), 'admin', 'Nenhuma corrida ainda.');
   },
 };
@@ -131,13 +127,12 @@ document.querySelector('main').addEventListener('click', async e => {
   const { acao, id } = b.dataset, c = d.corridas.find(c => c.id === id), p = d.perfis?.find(p => p.id === id);
   const confirma = (titulo, texto, sim, ok) => abrir({ titulo, texto, sim, fazer: () => agir(acao, { p_id: id }, ok) });
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
-  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. Avise que você cancelou. O valor descontado volta para o seu saldo.` : 'O valor reservado volta para o seu saldo livre.', 'Cancelar corrida', 'Corrida cancelada');
-  if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'O que foi descontado volta para o saldo da empresa. O entregador não recebe por esta corrida.', 'Cancelar corrida', 'Corrida cancelada');
-  if (acao === 'repassar') return abrir({ titulo: `Repassar ${R$(p.a_repassar)}`, texto: `Faça o Pix para ${p.nome}, chave ${p.pix || 'não cadastrada'}, e confirme aqui depois.`, sim: 'Já fiz o Pix', fazer: () => agir('adm_repassar', { p_id: id, p_valor: p.a_repassar }, 'Repasse registrado') });
+  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. Avise que você cancelou. A taxa do app volta para o seu crédito.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
+  if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros entregadores.', 'Desistir', 'Corrida devolvida');
-  if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'saldo' ? `${R$(c.valor)} já saíram do saldo da empresa e entram no seu repasse.` : c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : `A empresa verá que precisa pagar ${R$(c.valor)} a você por Pix.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', 'Entrega concluída');
+  if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : `A empresa verá que precisa pagar ${R$(c.valor)} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', 'Entrega concluída');
   if (acao === 'bloquear') return abrir({ titulo: `Bloquear ${p.nome}?`, texto: 'Não poderá aceitar novas corridas.', sim: 'Bloquear', fazer: () => agir('adm_situacao', { p_id: id, p_aprovado: false }, 'Entregador bloqueado') });
-  if (acao === 'credito') return abrir({ titulo: `Saldo para ${p.nome}`, texto: 'Lance depois de confirmar o Pix do restaurante. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Saldo lançado') });
+  if (acao === 'credito') return abrir({ titulo: `Crédito para ${p.nome}`, texto: 'Lance depois de confirmar o Pix do restaurante. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Crédito lançado') });
   b.disabled = true;
   try { await (acao === 'liberar' ? agir('adm_situacao', { p_id: id, p_aprovado: true }, 'Entregador liberado') : agir(acao, { p_id: id }, OK[acao])); }
   catch (x) { await atualizar(); toast(x.message); } finally { b.disabled = false; }

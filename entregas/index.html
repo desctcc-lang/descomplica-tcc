@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levaí entregas</title>
-<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha comissão, saldos, repasses e cadastros. Três telas em laranja e asfalto, com dados de exemplo.">
+<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. Três telas em laranja e asfalto, com dados de exemplo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +24,7 @@
 
 <main>
 <section id="login" class="band" hidden>
-  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete sai do saldo no aceite, a empresa paga por Pix ou o cliente paga na entrega.</p></div>
+  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete é pago direto ao motoboy, pela empresa ou pelo cliente. O site só faz a ponte.</p></div>
   <form id="fLogin" class="caixa">
     <div class="abas"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="cadastrar">Criar conta</button></div>
     <div id="soCadastro" hidden>
@@ -50,8 +50,8 @@
       <div class="par mun"><div><label for="municipio">Município</label><input id="municipio" required maxlength="80"></div><div><label for="uf">UF</label><select id="uf" class="uf" required></select></div></div>
       <div class="par"><div><label for="cliente">Cliente</label><input id="cliente" required maxlength="80"></div>
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
-      <label for="valor">Valor pago ao entregador</label><input id="valor" required inputmode="decimal" placeholder="8,00">
-      <label for="forma">Pagamento do entregador</label><select id="forma"><option value="saldo">Saldo do app (desconta no aceite)</option><option value="pix">Pix direto ao entregador</option><option value="cliente">Cliente paga na entrega</option></select>
+      <label for="valor">Valor do frete</label><input id="valor" required inputmode="decimal" placeholder="8,00">
+      <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, direto ao motoboy</option><option value="cliente">O cliente, na entrega</option></select>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>
