@@ -447,7 +447,7 @@ $('btnDados').onclick = () => {
   if (eu.tipo === 'restaurante') campos.push({ id: 'endereco', nome: 'Endereço de coleta', valor: eu.endereco });
   if (eu.tipo === 'entregador') campos.push({ id: 'pix', nome: 'Chave Pix para receber', valor: eu.pix }, { id: 'avisos', nome: 'Receber aviso de corrida nova no meu município', valor: eu.avisos ? 's' : 'n', opcoes: [['s', 'Sim'], ['n', 'Não']] });
   if (eu.tipo !== 'admin') campos.splice(2, 0, { id: 'municipio', nome: 'Município', valor: eu.municipio }, { id: 'uf', nome: 'UF', valor: eu.uf, opcoes: ufs });
-  abrir({ titulo: 'Meus dados', campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Informe município e UF.'); if (eu.tipo !== 'admin' && !numero(v.telefone)) throw new Error(TEL_RUIM); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
+  abrir({ titulo: { restaurante: 'Dados da empresa', entregador: 'Dados do motoboy', admin: 'Meus dados' }[eu.tipo], campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Informe município e UF.'); if (eu.tipo !== 'admin' && !numero(v.telefone)) throw new Error(TEL_RUIM); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
 };
 
 const publicado = fav => n => `Corrida publicada${fav ? ' para seus favoritos' : ''}. ${avisos(n)}${n && fonte.demo ? ' (simulado)' : ''}`;
@@ -481,28 +481,36 @@ function trocarModo(m) {
   for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', b.dataset.modo === m);
 }
 for (const b of document.querySelectorAll('[data-modo]')) b.onclick = () => trocarModo(b.dataset.modo);
-$('cTipo').onchange = () => { const ent = $('cTipo').value === 'entregador'; $('cEndBox').hidden = ent; $('cPixBox').hidden = !ent; };
+const tipoConta = () => document.querySelector('[name=cTipo]:checked')?.value;
+for (const r of document.querySelectorAll('[name=cTipo]')) r.onchange = () => { const ent = tipoConta() === 'entregador'; $('cEndBox').hidden = ent; $('cPixBox').hidden = !ent; $('cNomeTxt').textContent = ent ? 'Seu nome' : 'Nome da empresa'; };
 $('fLogin').onsubmit = async e => {
   e.preventDefault(); $('btnLogin').disabled = true; erroGeral('');
   try {
+    if (modo === 'cadastrar' && !tipoConta()) throw new Error('Escolha se você é empresa ou motoboy.');
+    if (fonte.demo) { const t = tipoConta() || 'restaurante'; await trocarPapel(t); toast(`Na demonstração, você entrou como ${t === 'entregador' ? 'motoboy' : 'empresa'} de exemplo`); return; }
     if (modo === 'cadastrar' && !numero($('cTel').value)) throw new Error(TEL_RUIM);
     if (modo === 'entrar') await fonte.entrar($('email').value, $('senha').value);
-    else if (!await fonte.cadastrar($('email').value, $('senha').value, { tipo: $('cTipo').value, nome: $('cNome').value, telefone: $('cTel').value, endereco: $('cEnd').value, municipio: $('cMun').value, uf: $('cUf').value, pix: $('cPix').value })) {
+    else if (!await fonte.cadastrar($('email').value, $('senha').value, { tipo: tipoConta(), nome: $('cNome').value, telefone: $('cTel').value, endereco: $('cEnd').value, municipio: $('cMun').value, uf: $('cUf').value, pix: $('cPix').value })) {
       trocarModo('entrar'); toast('Conta criada. Confirme pelo link enviado ao seu e-mail.'); return;
     }
     $('senha').value = ''; await atualizar();
-  } catch (x) { erroGeral(x.message); } finally { $('btnLogin').disabled = false; }
+  } catch (x) { erroGeral(x.message); toast(x.message); } finally { $('btnLogin').disabled = false; }
 };
 $('btnSair').onclick = async () => { try { await desinscrever(); } catch { /* sai mesmo assim */ } await fonte.sair(); location.reload(); };
 
 function trocarPapel(p) {
-  papelDemo = p; fonte.papel(p);
+  papelDemo = p; fonte.papel(p); ultimo = ''; $('btnCadastro').setAttribute('aria-pressed', false);
   for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', b.dataset.papel === p);
   scrollTo(0, 0);
   if (p === 'restaurante' && onde.restaurante === 'caixa') abrirMes();
   return atualizar();
 }
 for (const b of document.querySelectorAll('[data-papel]')) b.onclick = () => trocarPapel(b.dataset.papel);
+$('btnCadastro').onclick = () => {
+  for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', false);
+  $('btnCadastro').setAttribute('aria-pressed', true); $('fLogin').noValidate = true; $('demoCad').hidden = false;
+  mostrar('login'); trocarModo('cadastrar'); scrollTo(0, 0);
+};
 $('btnZerar').onclick = () => { fonte.zerar(); trocarPapel(papelDemo); toast('Exemplos restaurados'); };
 
 // ---------- Acompanhamento do cliente ----------
