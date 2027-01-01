@@ -2,38 +2,41 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Levaí entregas</title>
-<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. A empresa também chama em um toque e controla pedidos, favoritos, bloqueios, entradas e saídas. Três telas em laranja e asfalto, com dados de exemplo.">
+<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. A empresa também chama em um toque e controla pedidos, favoritos, bloqueios, entradas e saídas. Feito para celular, com menu embaixo e botão laranja de chamar. Dados de exemplo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icone.png">
-<meta name="theme-color" content="#ff5a1f">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f2126" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
-<header class="topo band">
-  <div class="marca">
-    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M8 14h32v27a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="#fff"/><path d="M30 14h10v27a3 3 0 0 1-3 3h-7z" fill="#ffd2bd"/><path d="M16 14V9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v5" fill="none" stroke="#fff" stroke-width="4"/><path d="M14 29h15m-6-7 7 7-7 7" fill="none" stroke="#1c1e23" stroke-width="4"/></svg>
-    <strong>Levaí</strong>
-  </div>
-  <div id="conta" hidden><button id="btnDados" class="claro">Meus dados</button><button id="btnSair" class="claro">Sair</button></div>
-</header>
-<nav id="demo" class="band" aria-label="Telas da demonstração" hidden>
-  <div class="abas"><button data-papel="restaurante">Restaurante</button><button data-papel="entregador">Entregador</button><button data-papel="admin">Meu painel</button></div>
-  <p>Demonstração com dados de exemplo. Nenhum aviso é enviado. <button id="btnZerar" class="link">Recomeçar</button></p>
+<svg hidden><symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-moto" viewBox="0 0 24 24"><path d="M5.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.5 17h5l3.5-7M13 6h3l2.5 8M4 11h6l3.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-gente" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.300.8 3.5 2.700 3.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-carteira" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7V6a2 2 0 0 1 2-2h11v3M16 13.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pessoa" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c0-4 3-6 7.5-6s7.5 2 7.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M12 21c4.5-4.800 7-8.300 7-11.5a7 7 0 0 0-14 0C5 12.700 7.5 16.200 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-conversa" viewBox="0 0 24 24"><path d="M4 20l1.300-4A8 8 0 1 1 8.5 19z M9 10.5h6M9 13.5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-fone" viewBox="0 0 24 24"><path d="M6 3.5h3l1.5 4.5-2 1.5c1 2.5 3 4.5 5.5 5.5l1.5-2 4.5 1.5v3c0 1.5-1 2.5-2.5 2.5C10 20 4 13.5 3.5 6c0-1.5 1-2.5 2.5-2.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pix" viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12zM8 8l4 4 4-4M8 16l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pontos" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-relogio" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-sacola" viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6zM9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-certo" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-xis" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-sair" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-ajuda" viewBox="0 0 24 24"><path d="M9 9.5a3 3 0 1 1 4.5 2.600c-1 .6-1.5 1.200-1.5 2.400M12 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<nav id="demo" aria-label="Telas da demonstração" hidden>
+  <div><button data-papel="restaurante">Empresa</button><button data-papel="entregador">Motoboy</button><button data-papel="admin">Dono</button></div>
+  <button id="btnZerar">Recomeçar</button>
 </nav>
-<p id="erroGeral" class="band erro" role="alert" hidden></p>
-
-<div id="barra" class="band" hidden><span id="avisosTxt"></span><button id="btnAvisos"></button></div>
+<header class="topo">
+  <div class="marca"><svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><path d="M8 14h32v27a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="#ff5a1f"/><path d="M30 14h10v27a3 3 0 0 1-3 3h-7z" fill="#e04a12"/><path d="M16 14V9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v5" fill="none" stroke="#ff5a1f" stroke-width="4"/><path d="M14 29h15m-6-7 7 7-7 7" fill="none" stroke="#fff" stroke-width="4"/></svg><strong>Levaí</strong></div>
+  <div id="conta" hidden>
+    <button id="btnAvisos" class="redondo"><svg class="ic" aria-hidden="true"><use href="#i-sino"/></svg></button>
+    <button id="btnDados" class="redondo" aria-label="Meus dados"><svg class="ic" aria-hidden="true"><use href="#i-pessoa"/></svg></button>
+    <button id="btnSair" class="redondo" aria-label="Sair"><svg class="ic" aria-hidden="true"><use href="#i-sair"/></svg></button>
+  </div>
+</header>
+<p id="erroGeral" class="erro" role="alert" hidden></p>
 
 <main>
-<section id="login" class="band" hidden>
-  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete é pago direto ao motoboy, pela empresa ou pelo cliente. O site só faz a ponte.</p></div>
+<section id="login" hidden>
+  <div class="frase"><h1>A empresa chama, o motoboy aceita.</h1><p>O frete é pago direto ao motoboy, pela empresa ou pelo cliente. O site só faz a ponte.</p></div>
   <form id="fLogin" class="caixa">
     <div class="abas"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="cadastrar">Criar conta</button></div>
     <div id="soCadastro" hidden>
-      <label for="cTipo">Eu sou</label><select id="cTipo"><option value="restaurante">Restaurante</option><option value="entregador">Entregador</option></select>
+      <label for="cTipo">Eu sou</label><select id="cTipo"><option value="restaurante">Empresa</option><option value="entregador">Motoboy</option></select>
       <label for="cNome">Nome</label><input id="cNome" maxlength="80" autocomplete="name">
       <label for="cTel">WhatsApp com DDD</label><input id="cTel" type="tel" maxlength="20" autocomplete="tel">
       <div class="par mun"><div><label for="cMun">Município</label><input id="cMun" maxlength="80"></div><div><label for="cUf">UF</label><select id="cUf" class="uf"></select></div></div>
@@ -46,14 +49,73 @@
   </form>
 </section>
 
-<section id="restaurante" class="band" hidden>
-  <div class="abas vistas" role="group" aria-label="Telas da empresa"><button data-vista="chamar" aria-pressed="true">Chamar entregador</button><button data-vista="pedidos" aria-pressed="false">Painel de pedidos <span id="rPagar" class="selo" hidden></span></button><button data-vista="favoritos" aria-pressed="false">Favoritos</button><button data-vista="financeiro" aria-pressed="false">Financeiro</button></div>
-  <div id="vChamar">
-  <div class="titulo"><h1>Chamar entregador</h1><p class="saldo"><b id="rSaldo"></b><span id="rSaldoTxt"></span></p></div>
-  <div class="rapido"><button id="btnRapido" class="forte">Chamar motoboy agora</button><p>Um toque e pronto. Ele vem ao seu endereço cadastrado em até 10 minutos. Destino e frete você informa na retirada.</p></div>
-  <div class="duas">
-    <form id="fCorrida" class="caixa">
-      <h2>Chamar com os dados da entrega</h2>
+<section id="restaurante" hidden>
+  <div data-tela="inicio">
+    <div class="titulo"><div><p class="sub">Olá,</p><h1 id="rNome"></h1></div><p class="credito"><small id="rSaldoTxt"></small><b id="rSaldo"></b><button type="button" class="ajuda" data-ajuda="credito" aria-label="Ajuda"><svg class="ic" aria-hidden="true"><use href="#i-ajuda"/></svg></button></p></div>
+    <div id="rAtivas" class="lista"></div>
+    <div class="chamada"><button id="btnRapido" class="forte"><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg>Chamar motoboy agora</button>
+      <div><button id="btnForm" class="link">Preencher os dados da entrega</button><button type="button" class="ajuda" data-ajuda="rapido" aria-label="Ajuda"><svg class="ic" aria-hidden="true"><use href="#i-ajuda"/></svg></button></div></div>
+    <div class="quadros" id="rQuadros"></div>
+  </div>
+  <div data-tela="pedidos" hidden>
+    <div class="titulo"><h1>Pedidos</h1><select id="periodo" aria-label="Período"><option value="hoje">Hoje</option><option value="d7">Últimos 7 dias</option><option value="d30">Últimos 30 dias</option><option value="tudo">Tudo</option></select></div>
+    <div id="pEtapas" class="etapas4"></div>
+    <div id="pOutros" class="chips"></div>
+    <input id="busca" type="search" aria-label="Buscar pedido" placeholder="Número, cliente, bairro ou motoboy">
+    <h2 id="pTit"></h2><div id="pLista" class="lista"></div>
+    <p id="pTotais" class="nota"></p>
+  </div>
+  <div data-tela="motoboys" hidden>
+    <div class="titulo"><h1>Meus motoboys</h1><button type="button" class="ajuda" data-ajuda="favoritos" aria-label="Ajuda"><svg class="ic" aria-hidden="true"><use href="#i-ajuda"/></svg></button></div>
+    <form id="fFav" class="caixa"><label for="favTel">WhatsApp do motoboy que você já conhece</label><input id="favTel" type="tel" required maxlength="20" placeholder="(21) 99999-9999"><button class="forte">Adicionar favorito</button></form>
+    <h2>Favoritos</h2><div id="lFav" class="lista grade"></div>
+    <div id="bloqBox" hidden><h2>Bloqueados</h2><div id="lBloq" class="lista grade"></div></div>
+  </div>
+  <div data-tela="caixa" hidden>
+    <div class="titulo"><h1>Caixa</h1><input id="mes" type="month" aria-label="Mês"></div>
+    <dl class="numeros" id="fNumeros"></dl>
+    <button class="forte cheio" id="lNovo"><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg>Lançar entrada ou saída</button>
+    <div class="segmento" role="group" aria-label="Ver"><button data-caixa="cats" aria-pressed="true">Por categoria</button><button data-caixa="lancs" aria-pressed="false">Lançamentos</button></div>
+    <div id="cxCats" class="cartao"><table><tbody id="fCats"></tbody></table></div>
+    <div id="cxLancs" hidden><div id="fLista" class="cartao"></div><button id="fCopiar" class="cheio">Copiar para planilha</button></div>
+  </div>
+</section>
+
+<section id="entregador" hidden>
+  <div data-tela="corridas">
+    <div class="titulo"><h1>Corridas de hoje</h1><p class="credito"><small>Ganho hoje</small><b id="eHoje"></b></p></div>
+    <p id="eAviso" class="aviso" hidden>Seu cadastro está em análise. As corridas aparecem aqui assim que ele for liberado.</p>
+    <div id="eAbertas" class="lista grade"></div>
+  </div>
+  <div data-tela="andamento" hidden><div id="eFoco"></div></div>
+  <div data-tela="ganhos" hidden>
+    <div class="titulo"><h1>Ganhos</h1></div>
+    <dl class="numeros" id="eNumeros"></dl>
+    <h2>Entregues hoje e fretes a receber</h2><div id="eFim" class="lista grade"></div>
+  </div>
+  <div data-tela="perfil" hidden><div id="ePerfil"></div></div>
+</section>
+
+<section id="admin" hidden>
+  <div data-tela="inicio">
+    <div class="titulo"><h1>Comissões</h1></div>
+    <dl class="numeros" id="aNumeros"></dl>
+    <div class="dois"><button id="btnComissao"></button><button id="btnLimite"></button></div>
+    <h2>Últimos 7 dias</h2><div id="aDias" class="cartao"></div>
+  </div>
+  <div data-tela="motoboys" hidden><div class="titulo"><h1>Motoboys</h1></div><div id="aEnt" class="lista grade"></div></div>
+  <div data-tela="empresas" hidden><div class="titulo"><h1>Empresas</h1></div><div id="aRest" class="lista grade"></div></div>
+  <div data-tela="corridas" hidden><div class="titulo"><h1>Corridas recentes</h1></div><div id="aCorridas" class="lista grade"></div></div>
+</section>
+</main>
+
+<nav id="menu" aria-label="Menu" hidden></nav>
+
+<dialog id="shChamar" class="folha" aria-labelledby="tChamar"><div class="puxa"><h2 id="tChamar">Chamar motoboy</h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-xis"/></svg></button></div>
+  <button id="btnRapido2" class="forte cheio"><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg>Chamar agora, sem preencher</button>
+  <p class="ou">ou informe os dados da entrega</p>
+  <form id="fCorrida">
+      
       <label for="destino">Endereço da entrega (opcional)</label><input id="destino" maxlength="200" placeholder="Rua, número e complemento">
       <label for="bairro">Bairro (opcional)</label><input id="bairro" maxlength="80">
       <div class="par mun"><div><label for="municipio">Município</label><input id="municipio" required maxlength="80"></div><div><label for="uf">UF</label><select id="uf" class="uf" required></select></div></div>
@@ -63,72 +125,21 @@
       <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, na retirada</option><option value="cliente">O cliente, na entrega</option></select>
       <div id="boxFav" hidden><label for="favPrimeiro">Quem chamar primeiro</label><select id="favPrimeiro"><option value="s">Meus favoritos, todos após 1 minuto</option><option value="n">Todos de uma vez</option></select></div>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
-      <button class="forte">Chamar entregador</button>
+      <button class="forte">Chamar com estes dados</button>
       <p class="nota" id="rNota"></p>
     </form>
-    <div><h2>Em andamento</h2><div id="rAtivas" class="lista"></div></div>
-  </div>
-  </div>
-  <div id="vFavoritos" hidden>
-    <div class="titulo"><div><h1>Motoboys favoritos</h1><p class="nota">Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais.</p></div></div>
-    <div class="duas iguais">
-      <form id="fFav" class="caixa"><label for="favTel">WhatsApp do motoboy que você já conhece</label><input id="favTel" type="tel" required maxlength="20" placeholder="(21) 99999-9999"><button class="forte">Adicionar favorito</button><p class="nota">Ele precisa ter cadastro liberado no site. Você também pode favoritar pelo painel de pedidos quem já atendeu sua empresa.</p></form>
-      <div><h2>Minha lista</h2><div id="lFav" class="lista"></div><div id="bloqBox" hidden><h2>Bloqueados</h2><div id="lBloq" class="lista"></div></div></div>
-    </div>
-  </div>
-  <div id="vFinanceiro" hidden>
-    <div class="titulo"><div><h1>Entradas e saídas</h1><p class="nota">Só a sua empresa vê estes valores no site.</p></div><div><label for="mes">Mês</label><input id="mes" type="month"></div></div>
-    <dl class="caixaMes" id="fNumeros"></dl>
-    <div class="duas">
-      <form id="fLanc" class="caixa">
+</dialog>
+<dialog id="shLanc" class="folha" aria-labelledby="tLanc"><div class="puxa"><h2 id="tLanc">Novo lançamento</h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-xis"/></svg></button></div><form id="fLanc">
         <label for="lTipo">Tipo</label><select id="lTipo"><option value="entrada">Entrada, dinheiro que entrou</option><option value="saida">Saída, dinheiro que saiu</option></select>
         <label for="lValor">Valor</label><input id="lValor" required inputmode="decimal" placeholder="120,00">
         <label for="lCat">Categoria</label><select id="lCat"></select>
         <label for="lDesc">Descrição (opcional)</label><input id="lDesc" maxlength="120">
         <label for="lDia">Data</label><input id="lDia" type="date"><p class="nota">Sem data, vale hoje.</p>
-        <button class="forte" id="lSalvar">Lançar</button><button type="button" id="lVoltar" hidden>Cancelar edição</button>
-      </form>
-      <div><h2>Por categoria</h2><table><thead><tr><th>Categoria</th><th>Valor</th></tr></thead><tbody id="fCats"></tbody></table>
-        <h2>Lançamentos</h2><div id="fLista"></div><button id="fCopiar">Copiar para planilha</button></div>
-    </div>
-  </div>
-  <div id="vPedidos" hidden>
-    <div class="titulo"><div><h1>Painel de pedidos</h1><p class="nota">Outras empresas não têm acesso a estes pedidos.</p></div>
-      <div><label for="periodo">Período</label><select id="periodo"><option value="hoje">Hoje</option><option value="d7">Últimos 7 dias</option><option value="d30">Últimos 30 dias</option><option value="tudo">Tudo</option></select></div></div>
-    <p id="pMes" class="destaque"></p>
-    <p class="nota">Toque em uma etapa para ver só os pedidos dela.</p>
-    <div id="pEtapas" class="fluxo"></div>
-    <div id="pOutros" class="outros"></div>
-    <p id="pTotais" class="totais"></p>
-    <label for="busca">Buscar pedido</label><input id="busca" type="search" placeholder="Número, cliente, bairro ou entregador">
-    <h2 id="pTit"></h2><div id="pLista" class="lista"></div>
-  </div>
-</section>
-
-<section id="entregador" class="band" hidden>
-  <div class="titulo"><h1>Corridas de hoje</h1><p class="saldo"><b id="eHoje"></b><span id="eTxt"></span><span id="eNota" class="media"></span></p></div>
-  <p id="eMotivos" class="aviso" hidden></p>
-  <p id="eAviso" class="aviso" hidden>Seu cadastro está em análise. As corridas aparecem aqui assim que ele for liberado.</p>
-  <div class="duas iguais">
-    <div><h2>Lista do dia</h2><div id="eAbertas" class="lista"></div></div>
-    <div><h2>Minhas corridas</h2><div id="eMinhas" class="lista"></div><h2>Entregues hoje e fretes a receber</h2><div id="eFim" class="lista"></div></div>
-  </div>
-</section>
-
-<section id="admin" class="band" hidden>
-  <div class="titulo"><h1>Comissões</h1><div class="acoes"><button id="btnLimite"></button><button id="btnComissao"></button></div></div>
-  <dl class="numeros" id="aNumeros"></dl>
-  <div class="duas iguais">
-    <div><h2>Últimos 7 dias</h2><table><thead><tr><th>Dia</th><th>Entregas</th><th>Comissão</th></tr></thead><tbody id="aDias"></tbody></table></div>
-    <div><h2>Entregadores</h2><div id="aEnt" class="lista"></div></div>
-  </div>
-  <h2>Restaurantes</h2><div id="aRest" class="lista grade"></div>
-  <h2>Corridas recentes</h2><div id="aCorridas" class="lista"></div>
-</section>
-</main>
-
-<dialog id="dlg"><form id="fDlg"><h2 id="dTit"></h2><p id="dTxt"></p><div id="dCampos"></div><p id="dErro" class="erro" role="alert"></p><div class="acoes"><button type="button" id="dNao">Voltar</button><button class="forte" id="dSim"></button></div></form></dialog>
-<div id="toast" role="status" hidden></div>
+        <button class="forte" id="lSalvar">Lançar</button>
+      </form></dialog>
+<dialog id="dlg" class="folha"><form id="fDlg"><h2 id="dTit"></h2><p id="dTxt"></p><div id="dCampos"></div><p id="dErro" class="erro" role="alert"></p><div class="dois"><button type="button" id="dNao">Voltar</button><button class="forte" id="dSim"></button></div></form></dialog>
+<div id="feito" popover="manual" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-certo"/></svg></div>
+<div id="toast" role="status" popover="manual"></div>
 <script src="config.js"></script>
 <script src="dados.js"></script>
 <script src="app.js"></script>
