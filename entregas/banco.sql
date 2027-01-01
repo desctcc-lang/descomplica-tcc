@@ -305,7 +305,7 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
-      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'minha', c.ve, 'entregue', c.entregue,
+      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'coletada_em', c.coletada, 'minha', c.ve, 'entregue', c.entregue,
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
       'telefone', case when c.ve then c.telefone end, 'obs', case when c.ve then c.obs end,
@@ -322,6 +322,19 @@ begin
     join public.perfis p on p.id = c.restaurante_id
     left join public.perfis e on e.id = c.entregador_id), '[]'));
   if eu.tipo = 'restaurante' then
+    -- Contagem do painel da empresa: só corridas dela, por período de publicação.
+    r := r || jsonb_build_object('resumo', (select jsonb_object_agg(k.nome, (
+      select jsonb_build_object('total', count(*),
+        'aberta', count(*) filter (where status = 'aberta'), 'aceita', count(*) filter (where status = 'aceita'),
+        'coletada', count(*) filter (where status = 'coletada'), 'entregue', count(*) filter (where status = 'entregue'),
+        'pagar', count(*) filter (where status = 'entregue' and forma = 'empresa' and not pago),
+        'perdida', count(*) filter (where status in ('cancelada','expirada')),
+        'valor_pagar', coalesce(sum(valor) filter (where status = 'entregue' and forma = 'empresa' and not pago),0),
+        'fretes', coalesce(sum(valor) filter (where status = 'entregue'),0),
+        'taxas', coalesce(sum(comissao) filter (where status in ('aceita','coletada','entregue')),0))
+      from public.corridas where restaurante_id = eu.id
+        and (k.dias is null or (criada at time zone 'America/Sao_Paulo')::date > hoje - k.dias)))
+      from (values ('hoje',1),('d7',7),('d30',30),('tudo',null)) as k(nome, dias)));
     r := r || jsonb_build_object('reservado', (select coalesce(sum(comissao),0) from public.corridas
       where restaurante_id = eu.id and status = 'aberta'));
   elsif eu.tipo = 'entregador' then

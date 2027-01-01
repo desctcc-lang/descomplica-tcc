@@ -42,6 +42,8 @@
 </section>
 
 <section id="restaurante" class="band" hidden>
+  <div class="abas vistas" role="group" aria-label="Telas da empresa"><button data-vista="chamar" aria-pressed="true">Chamar entregador</button><button data-vista="pedidos" aria-pressed="false">Painel de pedidos <span id="rPagar" class="selo" hidden></span></button></div>
+  <div id="vChamar">
   <div class="titulo"><h1>Chamar entregador</h1><p class="saldo"><b id="rSaldo"></b><span id="rSaldoTxt"></span></p></div>
   <div class="duas">
     <form id="fCorrida" class="caixa">
@@ -56,7 +58,18 @@
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>
     </form>
-    <div><h2>Em andamento</h2><div id="rAtivas" class="lista"></div><h2>Encerradas</h2><div id="rFim" class="lista"></div></div>
+    <div><h2>Em andamento</h2><div id="rAtivas" class="lista"></div></div>
+  </div>
+  </div>
+  <div id="vPedidos" hidden>
+    <div class="titulo"><div><h1>Painel de pedidos</h1><p class="nota">Outras empresas não têm acesso a estes pedidos.</p></div>
+      <div><label for="periodo">Período</label><select id="periodo"><option value="hoje">Hoje</option><option value="d7">Últimos 7 dias</option><option value="d30">Últimos 30 dias</option><option value="tudo">Tudo</option></select></div></div>
+    <p class="nota">Toque em uma etapa para ver só os pedidos dela.</p>
+    <div id="pEtapas" class="fluxo"></div>
+    <div id="pOutros" class="outros"></div>
+    <p id="pTotais" class="totais"></p>
+    <label for="busca">Buscar pedido</label><input id="busca" type="search" placeholder="Número, cliente, bairro ou entregador">
+    <h2 id="pTit"></h2><div id="pLista" class="lista"></div>
   </div>
 </section>
 

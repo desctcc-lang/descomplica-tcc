@@ -21,6 +21,10 @@ const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clea
 
 const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador' : 'entregadores'} de ${esc(c.municipio)}` : `Nenhum entregador de ${esc(c.municipio)} recebeu aviso por e-mail`;
 
+const acoesEmpresa = c => (c.entregador && ATIVAS.includes(c.status) ? link(zap(c.entregador.telefone), 'WhatsApp do entregador') : '') +
+  (['aberta', 'aceita'].includes(c.status) ? bt('cancelar_corrida', c.id, 'Cancelar') : '') +
+  (falta(c) ? (c.entregador?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1) : '');
+
 function cartao(c, tipo) {
   const ativa = ATIVAS.includes(c.status), e = c.entregador, r = c.restaurante;
   const ocupada = tipo === 'entregador' && c.status !== 'aberta' && !c.minha;
@@ -30,9 +34,7 @@ function cartao(c, tipo) {
   let acoes = '';
   if (ocupada) acoes = '';
   else if (tipo === 'restaurante') {
-    if (e && ativa) acoes += link(zap(e.telefone), 'WhatsApp do entregador');
-    if (['aberta', 'aceita'].includes(c.status)) acoes += bt('cancelar_corrida', c.id, 'Cancelar');
-    if (deve) acoes += (e?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1);
+    acoes = acoesEmpresa(c);
   } else if (tipo === 'entregador') {
     if (c.status === 'aberta') acoes = bt('aceitar_corrida', c.id, 'Aceitar corrida', 1);
     if (c.status === 'aceita') acoes = bt('coletar_corrida', c.id, 'Peguei o pedido', 1) + link(mapa(r.endereco), 'Mapa da coleta') + link(zap(r.telefone), 'WhatsApp do restaurante') + bt('desistir_corrida', c.id, 'Desistir');
@@ -55,6 +57,60 @@ function notaForma() {
     ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`;
 }
 
+// ---------- Painel de pedidos da empresa ----------
+const ETAPAS = [
+  ['aberta', 'Aguardando entregador', 'Publicado, ninguém aceitou ainda'],
+  ['aceita', 'Indo buscar', 'Entregador aceitou e vai até você'],
+  ['coletada', 'Em entrega', 'Saiu com o pedido para o cliente'],
+  ['entregue', 'Entregue', 'O cliente já recebeu']];
+const FILTROS = { aberta: c => c.status === 'aberta', aceita: c => c.status === 'aceita', coletada: c => c.status === 'coletada', entregue: c => c.status === 'entregue', pagar: falta, perdida: c => ['cancelada', 'expirada'].includes(c.status) };
+const NOMES = { ...Object.fromEntries(ETAPAS), pagar: 'Frete a pagar', perdida: 'Cancelados ou expirados' };
+const AGORA = { aberta: 'Aguardando entregador', aceita: 'Entregador indo buscar', coletada: 'Em entrega', entregue: 'Entregue', cancelada: 'Cancelado', expirada: 'Expirou sem entregador' };
+const limpo = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const abertos = new Set();
+let filtro = '';
+
+function pedido(c) {
+  const e = c.entregador, nivel = { aberta: 0, aceita: 1, coletada: 2, entregue: 3 }[c.status];
+  let passos = [['Pedido publicado', c.criada], ['Entregador aceitou', c.aceita_em], ['Pedido coletado', c.coletada_em], ['Entregue ao cliente', c.entregue]];
+  if (nivel === undefined) passos = [...passos.filter(p => p[1]), [AGORA[c.status], null, 1]];
+  const linha = passos.map(([t, q, f], i) => `<li class="${q || f ? 'ok' : ''}${i === (nivel ?? passos.length - 1) ? ' agora' : ''}">${t}<small>${q ? hora(q) : f ? 'Sem entrega' : 'Ainda não'}</small></li>`).join('');
+  const frete = c.status !== 'entregue' ? (c.forma === 'empresa' ? 'Sua empresa paga depois da entrega' : 'O cliente paga na entrega') : c.forma === 'cliente' ? 'Pago pelo cliente' : c.pago ? 'Pago pela sua empresa' : 'Falta sua empresa pagar';
+  const taxa = nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? `${R$(c.comissao)}, cobrada só no aceite` : 'Não cobrada';
+  const dados = [['Entregador responsável', e ? esc(e.nome) : 'Nenhum'], ['Telefone do entregador', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente)], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', `${esc(c.destino)}, ${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}`], ['Frete', `${R$(c.valor)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
+  if (falta(c) && e?.pix) dados.splice(2, 0, ['Chave Pix do entregador', esc(e.pix)]);
+  const acoes = acoesEmpresa(c);
+  return `<details class="pedido" data-pedido="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary><span><strong>Pedido ${c.codigo}</strong><small>${hora(c.criada)}</small></span><span><strong>${AGORA[c.status]}</strong><small>${falta(c) ? 'Frete a pagar' : e ? `Com ${esc(e.nome)}` : 'Sem entregador'}</small></span><span>${esc(c.cliente)}<small>${esc(c.bairro)}</small></span><span class="preco">${R$(c.valor)}</span></summary>` +
+    `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div></details>`;
+}
+
+function painelEmpresa() {
+  const periodo = $('periodo').value, r = d.resumo[periodo], n = { hoje: 1, d7: 7, d30: 30 }[periodo];
+  const marca = k => `data-filtro="${k}" aria-pressed="${filtro === k}"`;
+  $('pEtapas').innerHTML = ETAPAS.map(([k, t, x]) => `<button ${marca(k)}><b>${r[k]}</b><strong>${t}</strong><small>${x}</small></button>`).join('');
+  $('pOutros').innerHTML = `<button ${marca('')}>Todos: ${r.total}</button><button ${marca('pagar')}>Frete a pagar: ${r.pagar}</button><button ${marca('perdida')}>Cancelados ou expirados: ${r.perdida}</button>`;
+  $('pTotais').textContent = `Fretes das entregas concluídas: ${R$(r.fretes)}. Falta sua empresa pagar: ${R$(r.valor_pagar)}. Taxas do site: ${R$(r.taxas)}.`;
+  const inicio = new Date(); inicio.setHours(0, 0, 0, 0); if (n) inicio.setDate(inicio.getDate() - n + 1);
+  const q = limpo($('busca').value.trim());
+  const doPeriodo = d.corridas.filter(c => (!n || new Date(c.criada) >= inicio) && (!filtro || FILTROS[filtro](c)));
+  const l = doPeriodo.filter(c => !q || limpo([c.codigo, c.cliente, c.bairro, c.destino, c.entregador?.nome].join(' ')).includes(q))
+    .sort((a, b) => ATIVAS.includes(b.status) - ATIVAS.includes(a.status) || new Date(b.criada) - new Date(a.criada));
+  $('pTit').textContent = `${filtro ? NOMES[filtro] : 'Todos os pedidos'} (${q ? l.length : r[filtro || 'total']})`;
+  const fora = r[filtro || 'total'] - doPeriodo.length;
+  $('pLista').innerHTML = (l.map(pedido).join('') || vazio(q ? 'Nenhum pedido com essa busca.' : 'Nenhum pedido aqui neste período.')) + (fora > 0 ? vazio(`Mais ${fora} pedidos antigos não cabem nesta lista. Escolha um período menor.`) : '');
+}
+$('periodo').onchange = $('busca').oninput = () => painelEmpresa();
+$('vPedidos').addEventListener('click', e => {
+  const b = e.target.closest('[data-filtro]'); if (!b) return;
+  const k = b.dataset.filtro; filtro = filtro === k ? '' : k; painelEmpresa();
+  document.querySelector(`[data-filtro="${k}"]`).focus({ preventScroll: true });
+});
+$('pLista').addEventListener('toggle', e => { const id = e.target.dataset?.pedido; if (id) abertos[e.target.open ? 'add' : 'delete'](id); }, true);
+for (const b of document.querySelectorAll('[data-vista]')) b.onclick = () => {
+  for (const x of document.querySelectorAll('[data-vista]')) x.setAttribute('aria-pressed', x === b);
+  $('vChamar').hidden = b.dataset.vista !== 'chamar'; $('vPedidos').hidden = b.dataset.vista !== 'pedidos';
+};
+
 const telas = {
   restaurante() {
     const livre = d.eu.saldo - d.reservado;
@@ -63,8 +119,9 @@ const telas = {
     if (!$('municipio').value && !$('uf').value) { $('municipio').value = d.eu.municipio; $('uf').value = d.eu.uf; }
     notaForma();
     lista('rAtivas', d.corridas.filter(c => ATIVAS.includes(c.status)).sort((a, b) => (b.status === 'aberta') - (a.status === 'aberta') || antiga(a, b)), 'restaurante', 'Nenhuma corrida em andamento.');
-    const fim = d.corridas.filter(c => !ATIVAS.includes(c.status)).sort((a, b) => falta(b) - falta(a));
-    lista('rFim', fim.slice(0, 20), 'restaurante', 'As corridas encerradas aparecem aqui.');
+    const p = d.resumo.tudo.pagar;
+    $('rPagar').hidden = !p; $('rPagar').textContent = `${p} a pagar`;
+    painelEmpresa();
   },
   entregador() {
     $('eHoje').textContent = R$(d.ganho_hoje);
