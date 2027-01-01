@@ -3,12 +3,12 @@
 // O dia de trabalho vira às 5h, porque há entregas de madrugada.
 const diaDe = x => new Date(new Date(x) - 5 * 36e5).toLocaleDateString('sv');
 function criarDemo() {
-  const CHAVE = 'levai-demo-10', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-11', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
   function semente() {
-    const P = (id, tipo, nome, telefone, endereco, pix, saldo, aprovado) => ({ id, tipo, nome, telefone, endereco, pix, saldo, aprovado, municipio: tipo === 'admin' ? '' : id === 'e2' ? 'Niterói' : 'São Gonçalo', uf: tipo === 'admin' ? '' : 'RJ', avisos: true, nota_soma: 0, nota_qtd: 0 });
+    const P = (id, tipo, nome, telefone, endereco, pix, saldo, aprovado) => ({ id, tipo, nome, telefone, endereco, pix, saldo, aprovado, municipio: tipo === 'admin' ? '' : id === 'e2' ? 'Niterói' : 'São Gonçalo', uf: tipo === 'admin' ? '' : 'RJ', avisos: true, nota_soma: 0, nota_qtd: 0, pioneira: id === 'r1', gratis: id === 'r1' ? 46 : 0 });
     const perfis = [
       P('r1', 'restaurante', 'Pizzaria do Largo', '(00) 95550-0101', 'Rua das Palmeiras, 120, Centro', '', 2350, true),
       P('r2', 'restaurante', 'Marmita da Nice', '(00) 95550-0102', 'Av. Brasil, 845, Jardim América', '', 400, true),
@@ -32,6 +32,7 @@ function criarDemo() {
       c.nota = c.codigo % 7 ? 5 : 4; if (c.nota === 4) c.motivos = [c.codigo % 2 ? 'Demorou na entrega' : 'Bag suja'];
       const e = perfis.find(p => p.id === c.entregador_id); e.nota_soma += c.nota; e.nota_qtd++;
     }
+    for (const c of corridas) { c.rastreio = c.id; c.gratuita = c.restaurante_id === 'r1' && ['aberta', 'aceita', 'coletada'].includes(c.status); if (c.gratuita) c.comissao = 0; }
     const L = (dias, tipo, categoria, valor, descricao = '') => ({ id: 'l' + ++n, tipo, categoria, valor, descricao, dia: new Date(Date.now() - dias * 864e5).toLocaleDateString('sv') });
     const lancamentos = [L(0, 'entrada', 'Vendas por delivery', 48600), L(0, 'entrada', 'Vendas no balcão', 31250), L(0, 'saida', 'Ingredientes', 21840, 'Queijo e farinha'), L(0, 'saida', 'Embalagens', 6400, 'Caixas de pizza'),
       L(1, 'entrada', 'Vendas por delivery', 52300), L(1, 'saida', 'Água, luz e gás', 11900, 'Botijão'), L(2, 'entrada', 'Vendas no balcão', 27800), L(3, 'saida', 'Funcionários', 35000, 'Diária do ajudante')];
@@ -47,13 +48,15 @@ function criarDemo() {
   const calendario = x => new Date(x).toLocaleDateString('sv');
   const vencida = c => c.status === 'aceita' && Date.now() - new Date(c.aceita_em) > 600000;
   // A lista zera às 5h: corrida que ninguém aceitou até lá expira, sem taxa.
-  const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) { c.status = 'expirada'; if (c.taxa_paga) { c.taxa_paga = false; mexer(b, c, 1); } }
+  const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) { c.status = 'expirada'; devolver(b, c); if (c.taxa_paga) { c.taxa_paga = false; mexer(b, c, 1); } }
     for (const c of b.corridas) if (c.status === 'aberta' && c.aviso_geral === false && !exclusiva(c)) { c.aviso_geral = true; c.avisados += avisar(b, c, false); }
     return b; };
   const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(mem)); } catch { /* idem */ } };
   let papel = 'restaurante';
   const ID = { restaurante: 'r1', entregador: 'e1', admin: 'a1' };
   const reservado = (b, r) => b.corridas.filter(c => c.restaurante_id === r && c.status === 'aberta' && !c.taxa_paga).reduce((s, c) => s + c.comissao, 0);
+  const devolver = (b, c) => { if (c.gratuita) b.perfis.find(p => p.id === c.restaurante_id).gratis++; };
+  const vagas = b => 20 - b.perfis.filter(p => p.pioneira).length;
   const mexer = (b, c, sinal) => { b.perfis.find(p => p.id === c.restaurante_id).saldo += sinal * c.comissao; };
   const troca = (b, id, de, novo, msg, dono) => {
     const c = b.corridas.find(c => c.id === id && de.includes(c.status) && (!dono || c[dono] === ID[papel]));
@@ -68,16 +71,18 @@ function criarDemo() {
       if (a.p_valor === null && a.p_forma === 'cliente') falha('Informe o valor que o cliente vai pagar.');
       if (a.p_valor !== null && !(a.p_valor >= 100 && a.p_valor <= 50000)) falha('O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.');
       const livre = eu.saldo - reservado(b, eu.id);
-      if (livre - b.comissao < -200) falha('Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.');
+      const semTaxa = b.comissao > 0 && eu.gratis > 0, comissao = semTaxa ? 0 : b.comissao;
+      if (livre - comissao < -200) falha('Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.');
       const fav = a.p_favoritos && b.perfis.some(p => p.aprovado && ehFav(b, eu.id, p.id));
       const avisados = avisar(b, { restaurante_id: eu.id, municipio: a.p_municipio, uf: a.p_uf }, fav);
-      b.n++;
-      b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, libera_em: atras(fav ? -1 : 0), ...(fav ? { aviso_geral: false } : {}), cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, forma: a.p_forma, pago: false, taxa_paga: false, motivos: [], criada: atras(0), entregue: null });
+      b.n++; if (semTaxa) eu.gratis--;
+      b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, libera_em: atras(fav ? -1 : 0), ...(fav ? { aviso_geral: false } : {}), cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao, gratuita: semTaxa, rastreio: 'c' + b.n, forma: a.p_forma, pago: false, taxa_paga: false, motivos: [], criada: atras(0), entregue: null });
       return avisados;
     },
     cancelar_corrida(b, a) {
       const x = b.corridas.find(c => c.id === a.p_id), cedo = x?.status === 'aceita' && Date.now() - new Date(x.aceita_em) < 120000;
       const c = troca(b, a.p_id, ['aberta', 'aceita'], { status: 'cancelada' }, 'Essa corrida não pode mais ser cancelada.', 'restaurante_id');
+      if (cedo || !c.taxa_paga) devolver(b, c);
       if (cedo) { c.taxa_paga = false; mexer(b, c, 1); } else if (c.taxa_paga) c.cobrada = atras(0);
     },
     trocar_entregador(b, a) {
@@ -89,6 +94,7 @@ function criarDemo() {
     },
     adm_cancelar(b, a) {
       const c = troca(b, a.p_id, ATIVAS, { status: 'cancelada' }, 'Essa corrida já foi encerrada.');
+      devolver(b, c);
       if (c.taxa_paga) { c.taxa_paga = false; mexer(b, c, 1); }
     },
     marcar_pago(b, a) {
@@ -101,6 +107,10 @@ function criarDemo() {
       const fora = l => l.filter(f => !(f.r === ID.restaurante && f.e === a.p_id));
       b.bloqueios = fora(b.bloqueios);
       if (a.p_bloquear) { b.favoritos = fora(b.favoritos); b.bloqueios.push({ r: ID.restaurante, e: a.p_id }); }
+    },
+    adm_pioneira(b, a) {
+      if (a.p_pioneira && vagas(b) < 1) falha('As vagas de pioneira acabaram.');
+      Object.assign(b.perfis.find(p => p.id === a.p_id), { pioneira: a.p_pioneira, gratis: a.p_pioneira ? 50 : 0 });
     },
     adm_limite(b, a) { if (!(a.p_valor >= 1 && a.p_valor <= 5)) falha('Escolha de 1 a 5.'); b.limite = a.p_valor; },
     salvar_lancamento(b, a) {
@@ -167,6 +177,12 @@ function criarDemo() {
     papel: p => { papel = p; },
     zerar: () => { mem = semente(); gravar(); },
     async acao(nome, args) { const b = abrirBase(), r = acoes[nome](b, args); gravar(); return r; },
+    async vagas() { return vagas(abrirBase()); },
+    async acompanhar(codigo) {
+      const b = abrirBase(), c = b.corridas.find(c => c.rastreio === codigo); if (!c) return null;
+      const p = b.perfis.find(p => p.id === c.restaurante_id), e = b.perfis.find(p => p.id === c.entregador_id);
+      return { empresa: p.nome, telefone: p.telefone, codigo: c.codigo, estado: { aberta: 'preparo', aceita: 'saiu', coletada: 'saiu', entregue: 'entregue' }[c.status] || 'cancelado', motoboy: e?.nome.split(' ')[0], saiu: c.aceita_em, entregue: c.entregue };
+    },
     async financeiro(mes) {
       const b = abrirBase(), m = mes.slice(0, 7), no = x => x && calendario(x).startsWith(m), minhas = b.corridas.filter(c => c.restaurante_id === ID.restaurante);
       return {
@@ -205,6 +221,7 @@ function criarDemo() {
       } else {
         const cob = b.corridas.filter(c => c.cobrada), quando = (l, t) => l.filter(c => dia(c.cobrada).startsWith(t));
         Object.assign(r, { com_hoje: soma(quando(cob, hoje), 'comissao'), com_mes: soma(quando(cob, hoje.slice(0, 7)), 'comissao'), com_total: soma(cob, 'comissao'), feitas: fim.length });
+        r.vagas = vagas(b);
         r.dias = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(); t.setDate(t.getDate() - i); const l = quando(cob, dia(t)); return { dia: dia(t), n: l.filter(c => c.status === 'entregue').length, valor: soma(l, 'comissao') }; });
         r.perfis = b.perfis.filter(p => p.tipo !== 'admin').map(p => ({ ...p, motivos: contar(p.id), bloqueios: b.bloqueios.filter(f => f.e === p.id).length, feitas: fim.filter(c => c.restaurante_id === p.id || c.entregador_id === p.id).length }));
       }
@@ -224,6 +241,7 @@ async function criarSupabase(cfg) {
   const rpc = async (nome, args) => { const { data, error } = await sb.rpc(nome, args); if (error) throw new Error(error.message); return data; };
   return {
     demo: false, acao: rpc, painel: () => rpc('painel'), financeiro: mes => rpc('financeiro', { p_mes: mes }),
+    vagas: () => rpc('vagas_pioneiras'), acompanhar: codigo => rpc('acompanhar', { p_codigo: codigo }),
     logado: async () => !!(await sb.auth.getSession()).data.session,
     async entrar(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });

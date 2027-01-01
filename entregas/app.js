@@ -63,6 +63,7 @@ const atalhosEmpresa = c => c.entregador && c.status !== 'cancelada' ? atalhos(
   atalho(zap(c.entregador.telefone, `Olá, ${c.entregador.nome}! Aqui é ${c.restaurante.nome}, sobre o pedido ${c.codigo} do Levaí.`), 'conversa', 'WhatsApp'),
   atalho(fone(c.entregador.telefone), 'fone', 'Ligar'),
   podePagar(c) && c.entregador.pix ? `<button data-acao="copiar" data-id="${esc(c.id)}">${ic('pix')}Copiar Pix</button>` : '') : '';
+const linkCliente = c => c.entregador && ['aceita', 'coletada'].includes(c.status) ? `<button class="cheio comIcone" data-acao="ver_cliente" data-id="${esc(c.id)}">${ic('mapa')}Enviar acompanhamento ao cliente</button>` : '';
 const maisEmpresa = c => {
   const e = c.entregador, travado = e && d.bloqueados.some(b => b.id === e.id);
   return menuMais((c.atrasada && podePagar(c) ? bt('marcar_pago', c.id, 'Já paguei o frete') : '') +
@@ -80,7 +81,7 @@ const CARTAO = {
       <div class="quem">${quem}${c.status === 'aceita' && !c.atrasada ? `<p class="tempoBusca">${contagemBusca(c)}<small>para buscar</small></p>` : ''}</div>${trilha(c)}
       ${outras(c) ? `<p class="alerta">${outras(c)}</p>` : ''}
       <div class="entrega"><span>${lugar(c)}</span><b class="preco">${preco(c)}</b></div>${c.forma === 'empresa' ? c.pago ? '<small>Frete já pago</small>' : '' : '<small>O cliente paga o frete na entrega</small>'}
-      ${principal(c)}${atalhosEmpresa(c)}</article>`;
+      ${principal(c)}${linkCliente(c)}${atalhosEmpresa(c)}</article>`;
   },
   aberta(c) {
     if (c.status !== 'aberta') return `<article class="ocupada"><span>${esc(c.restaurante.nome)}<small>${esc(c.bairro) || 'Destino na retirada'}</small></span><span>Indisponível<small>Já aceita</small></span></article>`;
@@ -88,7 +89,7 @@ const CARTAO = {
       ${c.exclusiva ? `<p class="alerta">Você é favorito. Prioridade até ${soHora(c.libera_em)}</p>` : ''}${rota(c, true)}<p class="nota">${c.forma === 'empresa' ? 'A empresa paga o frete na retirada' : 'Você recebe o frete do cliente na entrega'}</p>${bt('aceitar_corrida', c.id, 'Aceitar corrida', 1)}</article>`;
   },
   ganho: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.entregue)}</small><b class="preco">${preco(c)}</b></div><p>${esc(c.restaurante.nome)}</p><p class="${c.pago ? 'nota' : 'alerta'}">${c.pago ? 'Frete recebido' : 'Falta a empresa pagar'}</p>${c.pago ? '' : atalhos(atalho(zap(c.restaurante.telefone, `Olá! Aqui é ${d.eu.nome}, sobre o frete da corrida ${c.codigo} do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(c.restaurante.telefone), 'fone', 'Ligar'))}</article>`,
-  admin: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.criada)}</small>${ATIVAS.includes(c.status) ? menuMais(`<button class="perigo" data-acao="adm_cancelar" data-id="${esc(c.id)}">Cancelar corrida</button>`) : ''}</div>${rota(c)}<div class="entrega"><span>${c.entregador ? esc(c.entregador.nome) : 'Sem motoboy'}<small>Taxa: ${R$(c.comissao)}</small></span><b class="preco">${preco(c)}</b></div></article>`,
+  admin: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.criada)}</small>${ATIVAS.includes(c.status) ? menuMais(`<button class="perigo" data-acao="adm_cancelar" data-id="${esc(c.id)}">Cancelar corrida</button>`) : ''}</div>${rota(c)}<div class="entrega"><span>${c.entregador ? esc(c.entregador.nome) : 'Sem motoboy'}<small>${c.gratuita ? 'Sem taxa, pioneira' : `Taxa: ${R$(c.comissao)}`}</small></span><b class="preco">${preco(c)}</b></div></article>`,
 };
 
 // Modo corrida: a tela mostra uma corrida e só o próximo passo.
@@ -116,7 +117,7 @@ function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
   $('valor').required = $('forma').value === 'cliente';
   $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy quando ele buscar o pedido.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
-    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se você cancelar em até 2 minutos do aceite ou se o motoboy desistir. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`;
+    (d.eu.gratis && d.comissao ? ` Corrida sem taxa: você ainda tem ${d.eu.gratis} grátis.` : ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se você cancelar em até 2 minutos do aceite ou se o motoboy desistir. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`);
 }
 
 // ---------- Painel de pedidos da empresa ----------
@@ -133,14 +134,14 @@ function pedido(c) {
   if (nivel === undefined) passos = [...passos.filter(p => p[1]), [ESTADO[c.status][1], null, 1]];
   const linha = passos.map(([t, q, f], i) => `<li class="${q || f ? 'ok' : ''}${i === (nivel ?? passos.length - 1) ? ' agora' : ''}">${t}<small>${q ? hora(q) : f ? 'Sem entrega' : 'Ainda não'}</small></li>`).join('');
   const frete = c.status !== 'entregue' ? (c.forma === 'empresa' ? c.pago ? 'Pago pela sua empresa' : 'Sua empresa paga na retirada' : 'O cliente paga na entrega') : c.forma === 'cliente' ? 'Pago pelo cliente' : c.pago ? 'Pago pela sua empresa' : 'Falta sua empresa pagar';
-  const taxa = nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? c.taxa_paga ? `${R$(c.comissao)}, já cobrada, vale para o próximo motoboy` : `${R$(c.comissao)}, cobrada só no aceite` : c.taxa_cobrada ? `${R$(c.comissao)}, cobrada por cancelamento depois do prazo` : 'Não cobrada';
+  const taxa = c.gratuita ? 'Grátis, corrida de empresa pioneira' : nivel >= 1 ? `${R$(c.comissao)}, cobrada no aceite` : nivel === 0 ? c.taxa_paga ? `${R$(c.comissao)}, já cobrada, vale para o próximo motoboy` : `${R$(c.comissao)}, cobrada só no aceite` : c.taxa_cobrada ? `${R$(c.comissao)}, cobrada por cancelamento depois do prazo` : 'Não cobrada';
   const dados = [['Motoboy', e ? `${esc(e.nome)}<br>${media(e)}` : 'Nenhum'], ['Telefone do motoboy', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente) || 'Não informado'], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', c.destino || c.bairro ? esc([c.destino, c.bairro, `${c.municipio}/${c.uf}`].filter(Boolean).join(', ')) : 'Informado na retirada'], ['Frete', `${preco(c)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
   if (c.status === 'aceita') dados.splice(1, 0, ['Prazo para buscar', prazo(c)]);
   if (c.entregue) dados.splice(1, 0, ['Tempo do aceite à entrega', `${Math.round((new Date(c.entregue) - new Date(c.aceita_em)) / 60000)} minutos`]);
   if (outras(c)) dados.splice(1, 0, ['Atenção', outras(c)]);
   if (podePagar(c) && e?.pix) dados.splice(2, 0, ['Chave Pix do motoboy', esc(e.pix)]);
   return `<details class="pedido" data-pedido="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary><span><strong>${esc(c.cliente) || 'Chamada rápida'}</strong><small>Pedido ${c.codigo}, ${hora(c.criada)}</small></span><b class="preco">${preco(c)}</b><span class="estado">${pilula(c)}<small>${falta(c) ? 'Frete a pagar' : e ? esc(e.nome) : esc(c.bairro)}</small></span></summary>` +
-    `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${c.status === 'entregue' && e ? estrelas(c) : ''}<div class="fundo">${principal(c)}${atalhosEmpresa(c)}${maisEmpresa(c)}</div></div></details>`;
+    `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${c.status === 'entregue' && e ? estrelas(c) : ''}<div class="fundo">${principal(c)}${linkCliente(c)}${atalhosEmpresa(c)}${maisEmpresa(c)}</div></div></details>`;
 }
 
 function painelEmpresa() {
@@ -256,7 +257,8 @@ document.addEventListener('click', e => {
   else b.closest('dialog').close();
 });
 const AJUDA = {
-  credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite. Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site.` }),
+  caixa: () => ({ titulo: 'Caixa grátis para sempre', texto: 'Você pode controlar as entradas e saídas da sua empresa sem pagar nada, mesmo sem chamar motoboy. Os fretes que você pagar entram sozinhos. Só a sua empresa vê estes valores no site.' }),
+  credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite.${d.eu.gratis ? ` Você tem ${d.eu.gratis} corridas grátis, que são usadas antes do crédito.` : ''} Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site.` }),
   rapido: () => ({ titulo: 'Chamada em um toque', texto: 'O motoboy vai ao seu endereço cadastrado e tem 10 minutos para buscar. Destino e frete você informa na retirada. Se ele atrasar, você chama outro sem nova taxa.' }),
   favoritos: () => ({ titulo: 'Como funcionam os favoritos', texto: 'Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais. O motoboy precisa ter cadastro liberado. Você também pode favoritar pelo menu de três pontos do pedido.' }),
 };
@@ -268,6 +270,7 @@ const telas = {
     $('rSaldoTxt').textContent = livre < 0 ? 'Taxas a acertar' : 'Crédito'; $('rNome').textContent = d.eu.nome;
     const q = (k, v, t, f) => `<button data-quadro="${f}"><b>${v}</b><span>${t}</span></button>`;
     $('rQuadros').innerHTML = q('mes', R$(d.mes.fretes), `em fretes pagos neste mês, ${d.mes.n} ${d.mes.n === 1 ? 'entrega' : 'entregas'}`, '') + q('pagar', d.resumo.tudo.pagar, 'fretes a pagar', 'pagar') + q('avaliar', d.resumo.tudo.avaliar, 'entregas para avaliar', 'avaliar');
+    $('rPioneira').hidden = !d.eu.gratis; $('rPioneira').innerHTML = `<b>${d.eu.gratis}</b><span><strong>${d.eu.gratis === 1 ? 'corrida grátis' : 'corridas grátis'}</strong><small>Benefício de empresa pioneira. O frete do motoboy continua normal.</small></span>`;
     if (!$('municipio').value && !$('uf').value) { $('municipio').value = d.eu.municipio; $('uf').value = d.eu.uf; }
     notaForma();
     // Quem está vindo buscar aparece primeiro.
@@ -296,6 +299,7 @@ const telas = {
   admin() {
     $('btnComissao').textContent = `Taxa: ${R$(d.comissao)}`;
     $('btnLimite').textContent = `Limite: ${d.limite} por motoboy`;
+    $('aVagas').textContent = d.vagas ? `Vagas de empresa pioneira: restam ${d.vagas}.` : 'As vagas de empresa pioneira acabaram.';
     $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
     const maior = Math.max(1, ...d.dias.map(x => x.valor));
     $('aDias').innerHTML = d.dias.map(x => `<div class="dia"><span>${new Date(x.dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' })}</span><i><u style="width:${x.valor / maior * 100}%"></u></i><span>${x.n} ${x.n === 1 ? 'entrega' : 'entregas'}</span><b>${R$(x.valor)}</b></div>`).join('');
@@ -303,7 +307,7 @@ const telas = {
     $('aEnt').innerHTML = ent.map(p => `<article><div class="quem">${avatar(p.nome)}<div><strong>${esc(p.nome)}</strong><small>${media(p)}, ${p.feitas} entregas</small></div>${p.aprovado ? menuMais(`<button class="perigo" data-acao="bloquear" data-id="${esc(p.id)}">Bloquear motoboy</button>`) : ''}</div>
       <p class="nota">${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}. ${esc(p.telefone)}</p>${contagem(p.motivos) ? `<p class="nota">Reclamações: ${esc(contagem(p.motivos))}</p>` : ''}${p.bloqueios ? `<p class="alerta">Bloqueado por ${p.bloqueios} ${p.bloqueios === 1 ? 'empresa' : 'empresas'}</p>` : ''}
       ${p.aprovado ? '' : bt('liberar', p.id, 'Liberar cadastro', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhum motoboy cadastrado.');
-    $('aRest').innerHTML = res.map(p => `<article><div class="quem">${avatar(p.nome)}<div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas</small></div><p class="tempoBusca"><b>${R$(p.saldo)}</b><small>${p.saldo < 0 ? 'a acertar' : 'de crédito'}</small></p></div>${bt('credito', p.id, 'Adicionar crédito', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhuma empresa cadastrada.');
+    $('aRest').innerHTML = res.map(p => `<article><div class="quem">${avatar(p.nome)}<div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas</small>${p.pioneira ? `<small>Pioneira, restam ${p.gratis} grátis</small>` : ''}</div><p class="tempoBusca"><b>${R$(p.saldo)}</b><small>${p.saldo < 0 ? 'a acertar' : 'de crédito'}</small></p>${menuMais(`<button data-acao="pioneira" data-id="${esc(p.id)}">${p.pioneira ? 'Retirar vaga de pioneira' : 'Dar vaga de pioneira'}</button>`)}</div>${bt('credito', p.id, 'Adicionar crédito', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhuma empresa cadastrada.');
     lista('aCorridas', d.corridas.slice(0, 15), 'admin', 'Nenhuma corrida ainda.');
   },
 };
@@ -311,6 +315,7 @@ const telas = {
 function mostrar(tela) { for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== tela; $('conta').hidden = tela === 'login'; $('menu').hidden = tela === 'login'; $('btnAvisos').hidden = tela === 'admin'; $('btnDados').hidden = tela === 'entregador'; document.body.classList.toggle('comMenu', tela !== 'login'); }
 function erroGeral(t) { $('erroGeral').textContent = t || ''; $('erroGeral').hidden = !t; }
 
+const vistos = {};
 async function atualizar() {
   const minha = ++vez;
   try {
@@ -319,7 +324,8 @@ async function atualizar() {
     erroGeral('');
     const txt = JSON.stringify(novo);
     if (txt === ultimo) return;
-    const antes = d?.eu.id === novo.eu.id ? new Map(d.corridas.map(c => [c.id, c.status])) : null;
+    // Guarda por conta: na demonstração, a empresa vê ao voltar o que o motoboy fez.
+    const antes = vistos[novo.eu.id]; vistos[novo.eu.id] = new Map(novo.corridas.map(c => [c.id, c.status]));
     ultimo = txt; d = novo;
     mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu();
     if (d.eu.tipo === 'entregador') {
@@ -400,6 +406,8 @@ document.querySelector('main').addEventListener('click', async e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
   const { acao, id } = b.dataset, c = d.corridas.find(c => c.id === id), p = d.perfis?.find(p => p.id === id);
   const confirma = (titulo, texto, sim, ok) => abrir({ titulo, texto, sim, fazer: () => agir(acao, { p_id: id }, ok) });
+  if (acao === 'ver_cliente') { try { await verCliente(c); } catch (x) { toast(x.message); } return; }
+  if (acao === 'pioneira') return abrir({ titulo: p.pioneira ? `Retirar a vaga de ${p.nome}?` : `Dar vaga de pioneira a ${p.nome}?`, texto: p.pioneira ? `Ela perde as ${p.gratis} corridas grátis que restam, e a vaga fica livre para outra empresa.` : 'Ela ganha 50 corridas sem taxa.', sim: p.pioneira ? 'Retirar' : 'Dar vaga', fazer: () => agir('adm_pioneira', { p_id: id, p_pioneira: !p.pioneira }, p.pioneira ? 'Vaga retirada' : 'Empresa pioneira adicionada') });
   if (acao === 'favoritar') {
     try { await agir(acao, { p_id: id, p_favorito: !!b.dataset.fav }, b.dataset.fav ? 'Motoboy adicionado aos favoritos' : 'Motoboy removido dos favoritos'); } catch (x) { toast(x.message); }
     return;
@@ -421,7 +429,7 @@ document.querySelector('main').addEventListener('click', async e => {
   if (acao === 'trocar_entregador') return confirma('Chamar outro motoboy?', `${c.entregador.nome} passou dos 10 minutos. A corrida volta para a lista sem nova taxa, e ele não a vê mais.`, 'Chamar outro', OK[acao]);
   if (acao === 'marcar_pago' && !c.valor) return abrir({ titulo: 'Quanto você pagou?', texto: `Frete pago direto a ${c.entregador.nome}.`, campos: [{ id: 'valor', nome: 'Valor em reais', valor: '', num: 1 }], sim: 'Registrar', fazer: v => agir(acao, { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite o valor como 8,00.') }, OK[acao]) });
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
-  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. ${Date.now() - new Date(c.aceita_em) < 120000 ? 'Se cancelar em até 2 minutos do aceite, a taxa volta para o seu crédito.' : `Passaram 2 minutos do aceite, então a taxa de ${R$(c.comissao)} não volta.`} Se o motoboy não puder ir, peça para ele tocar em Desistir: a corrida volta para a lista sem custo.` : c.taxa_paga ? `A taxa de ${R$(c.comissao)} já foi cobrada no primeiro aceite e não volta.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
+  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. ${Date.now() - new Date(c.aceita_em) < 120000 ? c.gratuita ? 'Se cancelar em até 2 minutos do aceite, a corrida grátis volta para você.' : 'Se cancelar em até 2 minutos do aceite, a taxa volta para o seu crédito.' : c.gratuita ? 'Passaram 2 minutos do aceite, então esta corrida grátis não volta.' : `Passaram 2 minutos do aceite, então a taxa de ${R$(c.comissao)} não volta.`} Se o motoboy não puder ir, peça para ele tocar em Desistir: a corrida volta para a lista sem custo.` : c.taxa_paga && c.gratuita ? 'Um motoboy já tinha aceitado, então esta corrida grátis não volta.' : c.taxa_paga ? `A taxa de ${R$(c.comissao)} já foi cobrada no primeiro aceite e não volta.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros motoboys.', 'Desistir', 'Corrida devolvida');
   if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : c.pago ? 'A empresa já registrou o pagamento do frete.' : `A empresa verá que ainda precisa pagar ${c.valor ? R$(c.valor) : 'o frete'} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', () => { festejar(); return 'Entrega concluída'; });
@@ -497,11 +505,46 @@ function trocarPapel(p) {
 for (const b of document.querySelectorAll('[data-papel]')) b.onclick = () => trocarPapel(b.dataset.papel);
 $('btnZerar').onclick = () => { fonte.zerar(); trocarPapel(papelDemo); toast('Exemplos restaurados'); };
 
+// ---------- Acompanhamento do cliente ----------
+// O cliente abre o link sem login. O código fica depois do #, fora dos registros do servidor.
+const PEDIDO = {
+  preparo: ['relogio', 's-aberta', 'Pedido em preparo', 'Assim que o motoboy sair, esta página avisa.'],
+  saiu: ['moto', 's-coletada', 'Saiu para entrega', ''],
+  entregue: ['certo', 's-entregue', 'Pedido entregue', 'Obrigado pela preferência!'],
+  cancelado: ['xis', 's-cancelada', 'Entrega cancelada', 'Fale com a empresa para saber mais.'] };
+function telaCliente(p) {
+  if (!p) return '<div class="nada"><h1>Link encerrado</h1><p>Este acompanhamento não está mais disponível. Fale com a empresa.</p></div>';
+  const [i, cor, titulo, texto] = PEDIDO[p.estado], feito = p.estado === 'entregue';
+  const passos = ['saiu', 'entregue'].includes(p.estado) ? `<ol class="tempo"><li class="ok${feito ? '' : ' agora'}">Saiu para entrega<small>${hora(p.saiu)}</small></li><li class="${feito ? 'ok agora' : ''}">Entregue<small>${feito ? hora(p.entregue) : 'Ainda não'}</small></li></ol>` : '';
+  return `<div class="cliente ${cor}"><span class="selo">${ic(i)}</span><p>${esc(p.empresa)}, pedido ${p.codigo}</p><h1>${titulo}</h1><p>${p.estado === 'saiu' ? `${esc(p.motoboy)} está com a sua entrega.` : texto}</p></div>${passos ? `<div class="cartao">${passos}</div>` : ''}${atalhos(atalho(zap(p.telefone, `Olá! Quero falar sobre o pedido ${p.codigo}.`), 'conversa', 'Falar com a empresa'))}`;
+}
+async function verCliente(c) {
+  $('cliTela').innerHTML = telaCliente(await fonte.acompanhar(c.rastreio));
+  const url = location.href.split('#')[0] + '#p=' + c.rastreio, msg = `Olá${c.cliente ? `, ${c.cliente}` : ''}! Seu pedido da ${c.restaurante.nome} saiu para entrega. Acompanhe aqui: ${url}`;
+  $('cliNota').hidden = !fonte.demo; $('cliAcoes').hidden = fonte.demo;
+  $('cliZap').href = zap(c.telefone, msg) || 'https://wa.me/?text=' + encodeURIComponent(msg);
+  $('cliCopiar').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { toast('O navegador bloqueou a cópia.'); } };
+  $('shCliente').showModal();
+}
+async function paginaCliente(codigo) {
+  $('menu').hidden = $('conta').hidden = true;
+  for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== 'cliente';
+  const ver = async () => {
+    try { const p = await fonte.acompanhar(codigo); $('cliente').innerHTML = telaCliente(p); document.title = p ? `${PEDIDO[p.estado][2]}, ${p.empresa}` : 'Levaí entregas'; erroGeral(''); }
+    catch { erroGeral('Não consegui atualizar. Tentando de novo.'); }
+  };
+  await ver(); setInterval(() => { if (!document.hidden) ver(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ver(); });
+}
+
 (async () => {
   try {
     const cfg = window.CONFIG || {};
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
       fonte = await criarSupabase(cfg); trocarModo('entrar');
+      const codigo = location.hash.match(/^#p=([0-9a-f-]{36})$/)?.[1];
+      if (codigo) return await paginaCliente(codigo);
+      fonte.vagas().then(n => { $('vagas').hidden = !n; $('vagas').textContent = `Ganhe 50 corridas sem taxa. ${n === 1 ? 'Resta 1 vaga' : `Restam ${n} vagas`} para empresas pioneiras.`; }).catch(() => {});
       if (await fonte.logado()) await atualizar(); else mostrar('login');
     } else { fonte = criarDemo(); $('demo').hidden = false; $('btnSair').hidden = true; await trocarPapel('restaurante'); }
     setInterval(() => { if (d && (som || !document.hidden)) atualizar(); }, 6000);

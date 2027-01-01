@@ -18,6 +18,8 @@ create table public.perfis (
   -- Pode ficar negativo até R$ 2,00 em taxas a acertar.
   saldo integer not null default 0 check (saldo >= -200),
   aprovado boolean not null default false,
+  pioneira boolean not null default false,               -- uma das primeiras empresas
+  gratis integer not null default 0 check (gratis >= 0), -- corridas sem taxa que ainda restam
   nota_soma integer not null default 0, nota_qtd integer not null default 0, -- estrelas recebidas pelo entregador
   criado timestamptz not null default now()
 );
@@ -40,6 +42,8 @@ create table public.corridas (
     check (status in ('aberta','aceita','coletada','entregue','cancelada','expirada')),
   pago boolean not null default false, paga_em timestamptz,
   taxa_paga boolean not null default false, -- a taxa desta corrida está descontada do crédito
+  gratuita boolean not null default false,  -- usa uma corrida grátis de empresa pioneira
+  rastreio uuid not null unique default gen_random_uuid(), -- código do link enviado ao cliente
   evitar uuid,                             -- motoboy trocado por atraso não vê a corrida de novo
   nota smallint check (nota between 1 and 5), -- estrelas que a empresa deu ao entregador
   motivos text[] not null default '{}',
@@ -82,6 +86,8 @@ create table public.creditos (
 create table public.ajustes (
   id boolean primary key default true check (id),
   comissao integer not null default 50 check (comissao between 0 and 10000),
+  vagas integer not null default 20,          -- empresas pioneiras
+  corridas_gratis integer not null default 50, -- corridas sem taxa para cada pioneira
   limite integer not null default 2 check (limite between 1 and 5), -- corridas ao mesmo tempo por motoboy
   push_url text not null default '', -- função que envia as notificações; vazio = desligadas
   remetente text not null default '', -- e-mail verificado na Brevo; vazio = avisos desligados
@@ -111,16 +117,21 @@ language sql immutable set search_path = '' as $$
 -- Cadastro: cria o perfil. Ninguém consegue se cadastrar como admin.
 create function public.levai_novo_usuario() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare m jsonb := coalesce(new.raw_user_meta_data, '{}');
+declare m jsonb := coalesce(new.raw_user_meta_data, '{}'); a public.ajustes; p boolean := false;
 begin
-  insert into public.perfis (id, tipo, nome, telefone, endereco, pix, municipio, uf) values (
+  if m->>'tipo' is distinct from 'entregador' then
+    select * into a from public.ajustes for update; -- uma vaga por vez
+    p := (select count(*) from public.perfis where tipo = 'restaurante' and pioneira) < a.vagas;
+  end if;
+  insert into public.perfis (id, tipo, nome, telefone, endereco, pix, municipio, uf, pioneira, gratis) values (
     new.id,
     case when m->>'tipo' = 'entregador' then 'entregador' else 'restaurante' end,
     left(coalesce(nullif(trim(m->>'nome'),''), 'Sem nome'), 80),
     left(coalesce(m->>'telefone',''), 20),
     left(coalesce(m->>'endereco',''), 200),
     left(coalesce(m->>'pix',''), 120),
-    left(trim(coalesce(m->>'municipio','')), 80), public.levai_uf(coalesce(m->>'uf','')));
+    left(trim(coalesce(m->>'municipio','')), 80), public.levai_uf(coalesce(m->>'uf','')),
+    p, case when p then a.corridas_gratis else 0 end);
   return new;
 end $$;
 create trigger levai_novo_usuario after insert on auth.users
@@ -234,6 +245,7 @@ begin
     for update skip locked
   loop
     update public.corridas set status = 'expirada', taxa_paga = false where id = c.id;
+    if c.gratuita then update public.perfis set gratis = gratis + 1 where id = c.restaurante_id; end if;
     if c.taxa_paga then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
   end loop;
 end $$;
@@ -243,7 +255,7 @@ create function public.criar_corrida(p_destino text, p_bairro text, p_cliente te
   p_telefone text, p_valor integer, p_obs text, p_forma text, p_municipio text, p_uf text,
   p_favoritos boolean default false) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare eu public.perfis; c integer; reservado integer; nova uuid; n integer; fav boolean;
+declare eu public.perfis; c integer; reservado integer; nova uuid; n integer; fav boolean; livre boolean;
 begin
   eu := public.levai_eu('restaurante');
   select * into eu from public.perfis where id = eu.id for update;
@@ -254,6 +266,8 @@ begin
     then raise exception 'O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.'; end if;
   perform public.levai_expirar();
   select comissao into c from public.ajustes;
+  livre := c > 0 and eu.gratis > 0;
+  if livre then c := 0; end if;
   if p_forma is null or p_forma not in ('empresa','cliente') then raise exception 'Escolha quem paga o frete.'; end if;
   select coalesce(sum(comissao),0) into reservado from public.corridas
     where restaurante_id = eu.id and status = 'aberta' and not taxa_paga;
@@ -261,8 +275,9 @@ begin
     raise exception 'Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
   fav := coalesce(p_favoritos, false) and exists (select 1 from public.favoritos f
     join public.perfis p on p.id = f.entregador_id where f.restaurante_id = eu.id and p.aprovado);
-  insert into public.corridas (libera_em, aviso_geral, restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
-  values (now() + case when fav then interval '1 minute' else interval '0' end, not fav, eu.id, left(trim(coalesce(p_destino,'')),200), left(trim(coalesce(p_bairro,'')),80), left(trim(coalesce(p_cliente,'')),80),
+  if livre then update public.perfis set gratis = gratis - 1 where id = eu.id; end if;
+  insert into public.corridas (gratuita, libera_em, aviso_geral, restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
+  values (livre, now() + case when fav then interval '1 minute' else interval '0' end, not fav, eu.id, left(trim(coalesce(p_destino,'')),200), left(trim(coalesce(p_bairro,'')),80), left(trim(coalesce(p_cliente,'')),80),
     left(coalesce(p_telefone,''),20), p_valor, c, left(coalesce(p_obs,''),300), p_forma,
     left(trim(p_municipio),80), public.levai_uf(p_uf)) returning id into nova;
   n := public.levai_avisar(nova, fav);
@@ -283,6 +298,7 @@ begin
   update public.corridas set status = 'cancelada', taxa_paga = c.taxa_paga and not devolve,
     cobrada = case when c.taxa_paga and not devolve then now() end where id = c.id;
   if devolve then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
+  if c.gratuita and (devolve or not c.taxa_paga) then update public.perfis set gratis = gratis + 1 where id = eu.id; end if;
   if c.entregador_id is not null then
     perform public.levai_push(array[c.entregador_id], format('Corrida %s cancelada', c.codigo), format('%s cancelou. Não vá até a coleta.', eu.nome));
   end if;
@@ -538,6 +554,7 @@ begin
   select * into c from public.corridas where id = p_id and status in ('aberta','aceita','coletada') for update;
   if c.id is null then raise exception 'Essa corrida já foi encerrada.'; end if;
   update public.corridas set status = 'cancelada', taxa_paga = false where id = c.id;
+  if c.gratuita then update public.perfis set gratis = gratis + 1 where id = c.restaurante_id; end if;
   if c.taxa_paga then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
 end $$;
 
@@ -556,6 +573,37 @@ begin
   if p_valor is null or p_valor not between 0 and 10000 then raise exception 'Informe um valor válido.'; end if;
   update public.ajustes set comissao = p_valor where id;
 end $$;
+
+-- Dá ou retira a vaga de pioneira. Serve para trocar cadastro de teste por empresa de verdade.
+create function public.adm_pioneira(p_id uuid, p_pioneira boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare a public.ajustes;
+begin
+  perform public.levai_eu('admin');
+  select * into a from public.ajustes for update;
+  if p_pioneira and (select count(*) from public.perfis where tipo = 'restaurante' and pioneira) >= a.vagas
+    then raise exception 'As vagas de pioneira acabaram.'; end if;
+  update public.perfis set pioneira = coalesce(p_pioneira, false), gratis = case when p_pioneira then a.corridas_gratis else 0 end
+    where id = p_id and tipo = 'restaurante' and pioneira is distinct from coalesce(p_pioneira, false);
+  if not found then raise exception 'Nada a mudar nessa empresa.'; end if;
+end $$;
+
+-- ---------- Público, sem login ----------
+create function public.vagas_pioneiras() returns integer
+language sql stable security definer set search_path = '' as $$
+  select greatest(0, a.vagas - (select count(*) from public.perfis where tipo = 'restaurante' and pioneira))::integer from public.ajustes a $$;
+
+-- O que o cliente vê pelo link: situação, empresa e primeiro nome do motoboy.
+-- Sem endereço, telefone do motoboy ou frete. Um dia depois de encerrado, o link para de responder.
+create function public.acompanhar(p_codigo uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('empresa', p.nome, 'telefone', p.telefone, 'codigo', c.codigo,
+    'estado', case when c.status in ('aceita','coletada') then 'saiu' when c.status = 'aberta' then 'preparo'
+      when c.status = 'entregue' then 'entregue' else 'cancelado' end,
+    'motoboy', case when c.status in ('aceita','coletada','entregue') then split_part(e.nome, ' ', 1) end,
+    'saiu', c.aceita, 'entregue', c.entregue)
+  from public.corridas c join public.perfis p on p.id = c.restaurante_id left join public.perfis e on e.id = c.entregador_id
+  where c.rastreio = p_codigo and coalesce(c.entregue, c.criada + interval '1 day') > now() - interval '1 day' $$;
 
 create function public.adm_limite(p_valor integer) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -579,7 +627,8 @@ begin
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
       'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago,
-      'taxa_cobrada', c.cobrada is not null, 'taxa_paga', c.taxa_paga,
+      'taxa_cobrada', c.cobrada is not null, 'taxa_paga', c.taxa_paga, 'gratuita', c.gratuita,
+      'rastreio', case when eu.tipo = 'restaurante' then c.rastreio end,
       'atrasada', c.status = 'aceita' and c.aceita < now() - interval '10 minutes',
       -- Quantas outras entregas o motoboy está levando junto.
       'outras', case when eu.tipo <> 'entregador' and c.status in ('aceita','coletada') then (select count(*) from public.corridas o
@@ -644,6 +693,7 @@ begin
       'com_mes', coalesce(sum(comissao) filter (where date_trunc('month', public.levai_dia(cobrada)::timestamp) = date_trunc('month', hoje::timestamp)),0),
       'com_total', coalesce(sum(comissao),0), 'feitas', count(*) filter (where status = 'entregue'))
       from public.corridas where cobrada is not null);
+    r := r || jsonb_build_object('vagas', public.vagas_pioneiras());
     r := r || jsonb_build_object('dias', (select jsonb_agg(jsonb_build_object('dia', d.dia, 'n', d.n, 'valor', d.v) order by d.dia desc)
       from (select g::date as dia, count(c.id) filter (where c.status = 'entregue') as n, coalesce(sum(c.comissao),0) as v
         from generate_series(hoje - 6, hoje, interval '1 day') g
@@ -666,13 +716,17 @@ revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), p
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
+    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_pioneira','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- Só estas duas respondem sem login.
+revoke execute on function public.vagas_pioneiras(), public.acompanhar(uuid) from public;
+grant execute on function public.vagas_pioneiras(), public.acompanhar(uuid) to anon, authenticated;
 
 -- A cada minuto, avisa os demais entregadores das corridas que passaram do minuto dos favoritos,
 -- mesmo que ninguém esteja com o site aberto.
