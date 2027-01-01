@@ -546,7 +546,10 @@ async function paginaCliente(codigo) {
       if (codigo) return await paginaCliente(codigo);
       fonte.vagas().then(n => { $('vagas').hidden = !n; $('vagas').textContent = `Ganhe 50 corridas sem taxa. ${n === 1 ? 'Resta 1 vaga' : `Restam ${n} vagas`} para empresas pioneiras.`; }).catch(() => {});
       if (await fonte.logado()) await atualizar(); else mostrar('login');
-    } else { fonte = criarDemo(); $('demo').hidden = false; $('btnSair').hidden = true; await trocarPapel('restaurante'); }
+    } else { fonte = criarDemo(); $('demo').hidden = false; $('btnSair').hidden = true;
+      // Na demonstração, a tela do dono só aparece em endereço terminado em #dono.
+      const aba = document.querySelector('[data-papel=admin]'), abrirDono = () => { const sim = location.hash === '#dono'; aba.hidden = !sim; return trocarPapel(sim ? 'admin' : papelDemo === 'admin' ? 'restaurante' : papelDemo); };
+      addEventListener('hashchange', abrirDono); await abrirDono(); }
     setInterval(() => { if (d && (som || !document.hidden)) atualizar(); }, 6000);
     document.addEventListener('visibilitychange', () => { if (d && !document.hidden) atualizar(); });
   } catch (x) { erroGeral(x.message); }
