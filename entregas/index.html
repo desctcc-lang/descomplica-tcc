@@ -4,9 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levaí entregas</title>
-<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. A empresa também controla pedidos, favoritos, entradas e saídas. Três telas em laranja e asfalto, com dados de exemplo.">
+<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. A empresa também chama em um toque e controla pedidos, favoritos, bloqueios, entradas e saídas. Três telas em laranja e asfalto, com dados de exemplo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone.png">
+<meta name="theme-color" content="#ff5a1f">
 </head>
 <body>
 <header class="topo band">
@@ -18,9 +21,11 @@
 </header>
 <nav id="demo" class="band" aria-label="Telas da demonstração" hidden>
   <div class="abas"><button data-papel="restaurante">Restaurante</button><button data-papel="entregador">Entregador</button><button data-papel="admin">Meu painel</button></div>
-  <p>Demonstração com dados de exemplo. Nenhum e-mail é enviado. <button id="btnZerar" class="link">Recomeçar</button></p>
+  <p>Demonstração com dados de exemplo. Nenhum aviso é enviado. <button id="btnZerar" class="link">Recomeçar</button></p>
 </nav>
 <p id="erroGeral" class="band erro" role="alert" hidden></p>
+
+<div id="barra" class="band" hidden><span id="avisosTxt"></span><button id="btnAvisos"></button></div>
 
 <main>
 <section id="login" class="band" hidden>
@@ -45,16 +50,18 @@
   <div class="abas vistas" role="group" aria-label="Telas da empresa"><button data-vista="chamar" aria-pressed="true">Chamar entregador</button><button data-vista="pedidos" aria-pressed="false">Painel de pedidos <span id="rPagar" class="selo" hidden></span></button><button data-vista="favoritos" aria-pressed="false">Favoritos</button><button data-vista="financeiro" aria-pressed="false">Financeiro</button></div>
   <div id="vChamar">
   <div class="titulo"><h1>Chamar entregador</h1><p class="saldo"><b id="rSaldo"></b><span id="rSaldoTxt"></span></p></div>
+  <div class="rapido"><button id="btnRapido" class="forte">Chamar motoboy agora</button><p>Um toque e pronto. Ele vem ao seu endereço cadastrado em até 10 minutos. Destino e frete você informa na retirada.</p></div>
   <div class="duas">
     <form id="fCorrida" class="caixa">
-      <label for="destino">Endereço da entrega</label><input id="destino" required maxlength="200" placeholder="Rua, número e complemento">
-      <label for="bairro">Bairro</label><input id="bairro" required maxlength="80">
+      <h2>Chamar com os dados da entrega</h2>
+      <label for="destino">Endereço da entrega (opcional)</label><input id="destino" maxlength="200" placeholder="Rua, número e complemento">
+      <label for="bairro">Bairro (opcional)</label><input id="bairro" maxlength="80">
       <div class="par mun"><div><label for="municipio">Município</label><input id="municipio" required maxlength="80"></div><div><label for="uf">UF</label><select id="uf" class="uf" required></select></div></div>
-      <div class="par"><div><label for="cliente">Cliente</label><input id="cliente" required maxlength="80"></div>
+      <div class="par"><div><label for="cliente">Cliente (opcional)</label><input id="cliente" maxlength="80"></div>
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
-      <label for="valor">Valor do frete</label><input id="valor" required inputmode="decimal" placeholder="8,00">
-      <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, direto ao motoboy</option><option value="cliente">O cliente, na entrega</option></select>
-      <div id="boxFav" hidden><label for="favPrimeiro">Quem chamar primeiro</label><select id="favPrimeiro"><option value="s">Meus favoritos, todos após 5 minutos</option><option value="n">Todos de uma vez</option></select></div>
+      <label for="valor">Valor do frete</label><input id="valor" inputmode="decimal" placeholder="8,00">
+      <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, na retirada</option><option value="cliente">O cliente, na entrega</option></select>
+      <div id="boxFav" hidden><label for="favPrimeiro">Quem chamar primeiro</label><select id="favPrimeiro"><option value="s">Meus favoritos, todos após 1 minuto</option><option value="n">Todos de uma vez</option></select></div>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>
@@ -63,10 +70,10 @@
   </div>
   </div>
   <div id="vFavoritos" hidden>
-    <div class="titulo"><div><h1>Motoboys favoritos</h1><p class="nota">Eles veem suas corridas primeiro. Se nenhum aceitar em 5 minutos, a corrida abre para os demais.</p></div></div>
+    <div class="titulo"><div><h1>Motoboys favoritos</h1><p class="nota">Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais.</p></div></div>
     <div class="duas iguais">
       <form id="fFav" class="caixa"><label for="favTel">WhatsApp do motoboy que você já conhece</label><input id="favTel" type="tel" required maxlength="20" placeholder="(21) 99999-9999"><button class="forte">Adicionar favorito</button><p class="nota">Ele precisa ter cadastro liberado no site. Você também pode favoritar pelo painel de pedidos quem já atendeu sua empresa.</p></form>
-      <div><h2>Minha lista</h2><div id="lFav" class="lista"></div></div>
+      <div><h2>Minha lista</h2><div id="lFav" class="lista"></div><div id="bloqBox" hidden><h2>Bloqueados</h2><div id="lBloq" class="lista"></div></div></div>
     </div>
   </div>
   <div id="vFinanceiro" hidden>
@@ -88,6 +95,7 @@
   <div id="vPedidos" hidden>
     <div class="titulo"><div><h1>Painel de pedidos</h1><p class="nota">Outras empresas não têm acesso a estes pedidos.</p></div>
       <div><label for="periodo">Período</label><select id="periodo"><option value="hoje">Hoje</option><option value="d7">Últimos 7 dias</option><option value="d30">Últimos 30 dias</option><option value="tudo">Tudo</option></select></div></div>
+    <p id="pMes" class="destaque"></p>
     <p class="nota">Toque em uma etapa para ver só os pedidos dela.</p>
     <div id="pEtapas" class="fluxo"></div>
     <div id="pOutros" class="outros"></div>
@@ -99,6 +107,7 @@
 
 <section id="entregador" class="band" hidden>
   <div class="titulo"><h1>Corridas de hoje</h1><p class="saldo"><b id="eHoje"></b><span id="eTxt"></span><span id="eNota" class="media"></span></p></div>
+  <p id="eMotivos" class="aviso" hidden></p>
   <p id="eAviso" class="aviso" hidden>Seu cadastro está em análise. As corridas aparecem aqui assim que ele for liberado.</p>
   <div class="duas iguais">
     <div><h2>Lista do dia</h2><div id="eAbertas" class="lista"></div></div>
@@ -107,7 +116,7 @@
 </section>
 
 <section id="admin" class="band" hidden>
-  <div class="titulo"><h1>Comissões</h1><button id="btnComissao"></button></div>
+  <div class="titulo"><h1>Comissões</h1><div class="acoes"><button id="btnLimite"></button><button id="btnComissao"></button></div></div>
   <dl class="numeros" id="aNumeros"></dl>
   <div class="duas iguais">
     <div><h2>Últimos 7 dias</h2><table><thead><tr><th>Dia</th><th>Entregas</th><th>Comissão</th></tr></thead><tbody id="aDias"></tbody></table></div>

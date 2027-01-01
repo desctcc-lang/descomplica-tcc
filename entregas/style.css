@@ -79,3 +79,10 @@ dialog{border:0;border-radius:12px;padding:24px;width:min(440px,calc(100vw - 32p
 #lVoltar,#fCopiar{width:100%;margin-top:10px}
 .lanc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--linha)}.lanc small{display:block;color:var(--sub);font-size:14px}.lanc b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .lanc div:last-child{grid-column:1/-1;display:flex;gap:4px}.lanc .link{font-size:14px;padding:0 12px 0 0}
+#barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding-block:10px;background:var(--campo)}#barra button{border-color:var(--linha)}
+.rapido{display:grid;gap:12px 24px;align-items:center;margin-bottom:32px}@media(min-width:820px){.rapido{grid-template-columns:5fr 7fr;column-gap:40px}}
+#btnRapido{min-height:84px;font:700 32px/1 "Barlow Condensed","Arial Narrow",sans-serif;background:var(--laranja);border-color:var(--laranja);color:#1c1e23;border-radius:10px}.rapido p{max-width:52ch}
+.caixa>h2:first-child{margin-top:0}.cab small.erro{color:var(--erro)}
+.destaque{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-bottom:20px}.destaque b{font:700 52px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.estrelas .motivos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.estrelas .motivos button,.estrelas .motivos:hover button{width:auto;height:auto;min-height:44px;font-size:15px;line-height:1.3;padding:8px 14px;border:1.5px solid var(--linha);color:var(--ink)}
+.estrelas .motivos button[aria-pressed=true]{background:var(--forte);color:var(--noForte);border-color:var(--forte)}

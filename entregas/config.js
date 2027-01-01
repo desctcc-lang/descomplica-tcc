@@ -9,4 +9,5 @@
 window.CONFIG = {
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
+  VAPID_PUBLICA: '', // liga as notificações no celular; passo a passo no final de banco.sql
 };

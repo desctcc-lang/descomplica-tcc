@@ -1,0 +1,1 @@
+{ "name": "Levaí entregas", "short_name": "Levaí", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#ff5a1f", "theme_color": "#ff5a1f", "icons": [{ "src": "icone.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }] }
