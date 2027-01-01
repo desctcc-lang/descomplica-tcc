@@ -15,8 +15,8 @@ create table public.perfis (
   municipio text not null default '', uf text not null default '',
   avisos boolean not null default true, -- entregador aceita receber e-mail de corrida nova
   -- Crédito só para as taxas do app. O frete nunca passa por aqui.
-  -- Pode ficar negativo até R$ 10,00 em taxas a acertar.
-  saldo integer not null default 0 check (saldo >= -1000),
+  -- Pode ficar negativo até R$ 2,00 em taxas a acertar.
+  saldo integer not null default 0 check (saldo >= -200),
   aprovado boolean not null default false,
   criado timestamptz not null default now()
 );
@@ -152,8 +152,8 @@ begin
   if p_forma is null or p_forma not in ('empresa','cliente') then raise exception 'Escolha quem paga o frete.'; end if;
   select coalesce(sum(comissao),0) into reservado from public.corridas
     where restaurante_id = eu.id and status = 'aberta';
-  if eu.saldo - reservado - c < -1000 then
-    raise exception 'Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
+  if eu.saldo - reservado - c < -200 then
+    raise exception 'Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
   insert into public.corridas (restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
   values (eu.id, left(trim(p_destino),200), left(trim(p_bairro),80), left(trim(p_cliente),80),
     left(coalesce(p_telefone,''),20), p_valor, c, left(coalesce(p_obs,''),300), p_forma,

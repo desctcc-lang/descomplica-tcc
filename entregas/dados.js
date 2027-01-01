@@ -44,7 +44,7 @@ function criarDemo() {
       if (!eu.endereco) falha('Cadastre o endereço de coleta em Meus dados.');
       if (!(a.p_valor >= 100 && a.p_valor <= 50000)) falha('O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.');
       const livre = eu.saldo - reservado(b, eu.id);
-      if (livre - b.comissao < -1000) falha('Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.');
+      if (livre - b.comissao < -200) falha('Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.');
       const avisados = b.perfis.filter(p => p.tipo === 'entregador' && p.aprovado && p.avisos && p.municipio && mun(p.municipio, p.uf) === mun(a.p_municipio, a.p_uf)).length;
       b.n++;
       b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, forma: a.p_forma, pago: false, criada: atras(0), entregue: null });

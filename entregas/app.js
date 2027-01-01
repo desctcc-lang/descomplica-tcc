@@ -49,7 +49,7 @@ const falta = c => c.forma === 'empresa' && c.status === 'entregue' && !c.pago;
 function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
   $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy depois da entrega.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
-    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Sem crédito, ela fica em aberto até o limite de R$ 10,00.`;
+    ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`;
 }
 
 const telas = {
