@@ -24,7 +24,7 @@
 
 <main>
 <section id="login" class="band" hidden>
-  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete sai do saldo no aceite, ou a empresa paga o entregador direto por Pix.</p></div>
+  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O frete sai do saldo no aceite, a empresa paga por Pix ou o cliente paga na entrega.</p></div>
   <form id="fLogin" class="caixa">
     <div class="abas"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="cadastrar">Criar conta</button></div>
     <div id="soCadastro" hidden>
@@ -51,7 +51,7 @@
       <div class="par"><div><label for="cliente">Cliente</label><input id="cliente" required maxlength="80"></div>
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
       <label for="valor">Valor pago ao entregador</label><input id="valor" required inputmode="decimal" placeholder="8,00">
-      <label for="forma">Pagamento do entregador</label><select id="forma"><option value="saldo">Saldo do app (desconta no aceite)</option><option value="pix">Pix direto ao entregador</option></select>
+      <label for="forma">Pagamento do entregador</label><select id="forma"><option value="saldo">Saldo do app (desconta no aceite)</option><option value="pix">Pix direto ao entregador</option><option value="cliente">Cliente paga na entrega</option></select>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>

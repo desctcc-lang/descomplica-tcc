@@ -14,7 +14,7 @@ create table public.perfis (
   pix text not null default '',
   municipio text not null default '', uf text not null default '',
   avisos boolean not null default true, -- entregador aceita receber e-mail de corrida nova
-  -- Pode ficar negativo até R$ 10,00, só por taxas de corridas pagas com Pix direto.
+  -- Pode ficar negativo até R$ 10,00, só por taxas de corridas pagas fora do saldo.
   saldo integer not null default 0 check (saldo >= -1000),
   aprovado boolean not null default false,
   criado timestamptz not null default now()
@@ -31,7 +31,8 @@ create table public.corridas (
   valor integer not null check (valor between 100 and 50000),
   comissao integer not null check (comissao >= 0),
   -- saldo: o app desconta frete + taxa. pix: a empresa paga o entregador, e o app desconta só a taxa.
-  forma text not null default 'saldo' check (forma in ('saldo','pix')),
+  -- cliente: o entregador recebe o frete do cliente na entrega, e o app desconta só a taxa da empresa.
+  forma text not null default 'saldo' check (forma in ('saldo','pix','cliente')),
   custo integer not null generated always as (comissao + case when forma = 'saldo' then valor else 0 end) stored,
   status text not null default 'aberta'
     check (status in ('aberta','aceita','coletada','entregue','cancelada')),
@@ -122,8 +123,9 @@ begin
         'sender', jsonb_build_object('name', 'Levaí entregas', 'email', a.remetente),
         'to', jsonb_build_array(jsonb_build_object('email', e.email, 'name', e.nome)),
         'subject', format('Nova corrida em %s: R$ %s', c.municipio, replace(to_char(c.valor / 100.0, 'FM99990.00'), '.', ',')),
-        'textContent', format(E'Olá, %s.\n\nTem corrida nova em %s/%s.\n\nColeta: %s\nBairro da entrega: %s\nValor: R$ %s\n\nA corrida fica com quem aceitar primeiro: %s\n\nPara parar de receber estes avisos, abra Meus dados no site.',
-          e.nome, c.municipio, c.uf, c.empresa, c.bairro, replace(to_char(c.valor / 100.0, 'FM99990.00'), '.', ','), a.site)),
+        'textContent', format(E'Olá, %s.\n\nTem corrida nova em %s/%s.\n\nColeta: %s\nBairro da entrega: %s\nValor: R$ %s\nPagamento: %s\n\nA corrida fica com quem aceitar primeiro: %s\n\nPara parar de receber estes avisos, abra Meus dados no site.',
+          e.nome, c.municipio, c.uf, c.empresa, c.bairro, replace(to_char(c.valor / 100.0, 'FM99990.00'), '.', ','),
+          case c.forma when 'saldo' then 'saldo do app' when 'pix' then 'Pix direto da empresa' else 'você recebe do cliente na entrega' end, a.site)),
       timeout_milliseconds := 10000);
     n := n + 1;
   end loop;
@@ -148,12 +150,12 @@ begin
   if p_valor is null or p_valor not between 100 and 50000
     then raise exception 'O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.'; end if;
   select comissao into c from public.ajustes;
-  if p_forma is null or p_forma not in ('saldo','pix') then raise exception 'Escolha a forma de pagamento.'; end if;
+  if p_forma is null or p_forma not in ('saldo','pix','cliente') then raise exception 'Escolha a forma de pagamento.'; end if;
   select coalesce(sum(custo),0) into reservado from public.corridas
     where restaurante_id = eu.id and status = 'aberta';
   if p_forma = 'saldo' and eu.saldo - reservado < p_valor + c then
-    raise exception 'Saldo insuficiente para o frete e a taxa. Recarregue ou escolha Pix direto.'; end if;
-  if p_forma = 'pix' and eu.saldo - reservado - c < -1000 then
+    raise exception 'Saldo insuficiente para o frete e a taxa. Recarregue ou escolha outra forma de pagamento.'; end if;
+  if p_forma <> 'saldo' and eu.saldo - reservado - c < -1000 then
     raise exception 'Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
   insert into public.corridas (restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
   values (eu.id, left(trim(p_destino),200), left(trim(p_bairro),80), left(trim(p_cliente),80),
@@ -223,7 +225,8 @@ create function public.entregar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('entregador');
 begin
-  update public.corridas set status = 'entregue', entregue = now()
+  -- Na cobrança do cliente, concluir a entrega confirma que o entregador recebeu o frete.
+  update public.corridas set status = 'entregue', entregue = now(), pago = (forma = 'cliente')
     where id = p_id and entregador_id = eu.id and status = 'coletada';
   if not found then raise exception 'Essa corrida mudou de situação.'; end if;
 end $$;

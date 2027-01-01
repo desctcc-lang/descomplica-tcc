@@ -45,8 +45,8 @@ function criarDemo() {
       if (!eu.endereco) falha('Cadastre o endereço de coleta em Meus dados.');
       if (!(a.p_valor >= 100 && a.p_valor <= 50000)) falha('O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.');
       const livre = eu.saldo - reservado(b, eu.id);
-      if (a.p_forma === 'saldo' && livre < a.p_valor + b.comissao) falha('Saldo insuficiente para o frete e a taxa. Recarregue ou escolha Pix direto.');
-      if (a.p_forma === 'pix' && livre - b.comissao < -1000) falha('Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.');
+      if (a.p_forma === 'saldo' && livre < a.p_valor + b.comissao) falha('Saldo insuficiente para o frete e a taxa. Recarregue ou escolha outra forma de pagamento.');
+      if (a.p_forma !== 'saldo' && livre - b.comissao < -1000) falha('Você chegou ao limite de R$ 10,00 em taxas em aberto. Acerte para chamar entregador.');
       const avisados = b.perfis.filter(p => p.tipo === 'entregador' && p.aprovado && p.avisos && p.municipio && mun(p.municipio, p.uf) === mun(a.p_municipio, a.p_uf)).length;
       b.n++;
       b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, forma: a.p_forma, pago: false, criada: atras(0), entregue: null });
@@ -75,7 +75,10 @@ function criarDemo() {
     },
     desistir_corrida: (b, a) => mexer(b, troca(b, a.p_id, ['aceita'], { status: 'aberta', entregador_id: null }, 'Você não pode mais desistir dessa corrida.', 'entregador_id'), 1),
     coletar_corrida: (b, a) => troca(b, a.p_id, ['aceita'], { status: 'coletada' }, mudou, 'entregador_id'),
-    entregar_corrida: (b, a) => troca(b, a.p_id, ['coletada'], { status: 'entregue', entregue: atras(0) }, mudou, 'entregador_id'),
+    entregar_corrida(b, a) {
+      const c = troca(b, a.p_id, ['coletada'], { status: 'entregue', entregue: atras(0) }, mudou, 'entregador_id');
+      c.pago = c.forma === 'cliente';
+    },
     salvar_perfil: (b, a) => Object.assign(b.perfis.find(p => p.id === ID[papel]), { nome: a.p_nome, telefone: a.p_telefone, endereco: a.p_endereco, pix: a.p_pix, municipio: a.p_municipio, uf: a.p_uf, avisos: a.p_avisos }),
     adm_credito(b, a) {
       const p = b.perfis.find(p => p.id === a.p_id);

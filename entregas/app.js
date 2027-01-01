@@ -25,8 +25,8 @@ function cartao(c, tipo) {
   const ativa = ATIVAS.includes(c.status), e = c.entregador, r = c.restaurante;
   const noSaldo = c.forma === 'saldo', deve = c.status === 'entregue' && !c.pago;
   const falta = noSaldo ? { restaurante: 'Entregue, paga pelo saldo', entregador: 'Entregue, aguardando repasse do app', admin: 'Entregue, falta repassar' }[tipo] : 'Entregue, falta o Pix da empresa';
-  const situacao = c.status === 'entregue' ? (c.pago ? 'Entregue e paga' : falta) : STATUS[c.status];
-  const forma = noSaldo ? (c.status === 'aberta' ? 'Pagamento pelo saldo, já reservado' : c.status === 'cancelada' ? 'Saldo liberado' : 'Pagamento pelo saldo, já descontado') : 'Pagamento por Pix direto da empresa';
+  const situacao = c.status === 'entregue' ? (c.pago ? (c.forma === 'cliente' ? 'Entregue, frete pago pelo cliente' : 'Entregue e paga') : falta) : STATUS[c.status];
+  const forma = noSaldo ? (c.status === 'aberta' ? 'Pagamento pelo saldo, já reservado' : c.status === 'cancelada' ? 'Saldo liberado' : 'Pagamento pelo saldo, já descontado') : c.forma === 'pix' ? 'Pagamento por Pix direto da empresa' : tipo === 'entregador' && c.status !== 'entregue' ? `Receba ${R$(c.valor)} do cliente na entrega` : 'Cobrança do cliente na entrega';
   let acoes = '';
   if (tipo === 'restaurante') {
     if (e && ativa) acoes += link(zap(e.telefone), 'WhatsApp do entregador');
@@ -49,9 +49,11 @@ const lista = (id, l, tipo, txt) => { $(id).innerHTML = l.length ? l.map(c => ca
 const falta = c => c.forma === 'pix' && c.status === 'entregue' && !c.pago;
 function notaForma() {
   const v = centavos($('valor').value), taxa = R$(d.comissao);
+  const semSaldo = `No aceite, o app desconta do seu saldo só a taxa de ${taxa}. Sem saldo, ela fica em aberto até o limite de R$ 10,00.`;
   $('rNota').textContent = $('forma').value === 'saldo'
     ? `No aceite, o app desconta ${v > 0 ? `${R$(v + d.comissao)}: ${R$(v)} do frete e ${taxa} de taxa` : `o frete e a taxa de ${taxa}`}. Se a corrida for cancelada antes da coleta, o valor volta.`
-    : `Você paga o entregador depois da entrega. No aceite, o app desconta só a taxa de ${taxa}. Sem saldo, ela fica em aberto até o limite de R$ 10,00.`;
+    : $('forma').value === 'pix' ? `Você paga o entregador depois da entrega. ${semSaldo}`
+    : `O entregador recebe ${v > 0 ? R$(v) : 'o frete'} do cliente na entrega. Avise o cliente antes. ${semSaldo}`;
 }
 
 const telas = {
@@ -133,7 +135,7 @@ document.querySelector('main').addEventListener('click', async e => {
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'O que foi descontado volta para o saldo da empresa. O entregador não recebe por esta corrida.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'repassar') return abrir({ titulo: `Repassar ${R$(p.a_repassar)}`, texto: `Faça o Pix para ${p.nome}, chave ${p.pix || 'não cadastrada'}, e confirme aqui depois.`, sim: 'Já fiz o Pix', fazer: () => agir('adm_repassar', { p_id: id, p_valor: p.a_repassar }, 'Repasse registrado') });
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros entregadores.', 'Desistir', 'Corrida devolvida');
-  if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'saldo' ? `${R$(c.valor)} já saíram do saldo da empresa e entram no seu repasse.` : `A empresa verá que precisa pagar ${R$(c.valor)} a você por Pix.`, 'Confirmar', 'Entrega concluída');
+  if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'saldo' ? `${R$(c.valor)} já saíram do saldo da empresa e entram no seu repasse.` : c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : `A empresa verá que precisa pagar ${R$(c.valor)} a você por Pix.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', 'Entrega concluída');
   if (acao === 'bloquear') return abrir({ titulo: `Bloquear ${p.nome}?`, texto: 'Não poderá aceitar novas corridas.', sim: 'Bloquear', fazer: () => agir('adm_situacao', { p_id: id, p_aprovado: false }, 'Entregador bloqueado') });
   if (acao === 'credito') return abrir({ titulo: `Saldo para ${p.nome}`, texto: 'Lance depois de confirmar o Pix do restaurante. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Saldo lançado') });
   b.disabled = true;
