@@ -1,7 +1,7 @@
 // Duas fontes de dados com a mesma interface: demonstração e Supabase.
 // Ambas respondem a painel() e acao(nome, args); as regras oficiais estão em banco.sql.
 function criarDemo() {
-  const CHAVE = 'levai-demo-8', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-9', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
@@ -29,7 +29,10 @@ function criarDemo() {
       c.nota = c.codigo % 7 ? 5 : 4;
       const e = perfis.find(p => p.id === c.entregador_id); e.nota_soma += c.nota; e.nota_qtd++;
     }
-    return { comissao: 50, favoritos: [{ r: 'r1', e: 'e1' }], perfis, corridas, n };
+    const L = (dias, tipo, categoria, valor, descricao = '') => ({ id: 'l' + ++n, tipo, categoria, valor, descricao, dia: new Date(Date.now() - dias * 864e5).toLocaleDateString('sv') });
+    const lancamentos = [L(0, 'entrada', 'Vendas por delivery', 48600), L(0, 'entrada', 'Vendas no balcão', 31250), L(0, 'saida', 'Ingredientes', 21840, 'Queijo e farinha'), L(0, 'saida', 'Embalagens', 6400, 'Caixas de pizza'),
+      L(1, 'entrada', 'Vendas por delivery', 52300), L(1, 'saida', 'Água, luz e gás', 11900, 'Botijão'), L(2, 'entrada', 'Vendas no balcão', 27800), L(3, 'saida', 'Funcionários', 35000, 'Diária do ajudante')];
+    return { comissao: 50, lancamentos, favoritos: [{ r: 'r1', e: 'e1' }], perfis, corridas, n };
   }
   let mem;
   const ler = () => { try { mem = JSON.parse(localStorage.getItem(CHAVE)) || mem; } catch { /* sem armazenamento: fica na memória */ } return mem ||= semente(); };
@@ -77,6 +80,13 @@ function criarDemo() {
       if (!aberta) mexer(b, c, 1);
     },
     marcar_pago: (b, a) => troca(b, a.p_id, ['entregue'], { pago: true }, 'Só dá para pagar corrida entregue.', 'restaurante_id'),
+    salvar_lancamento(b, a) {
+      if (!(a.p_valor >= 1 && a.p_valor <= 1e8)) falha('Informe um valor válido.');
+      const novo = { tipo: a.p_tipo, categoria: a.p_categoria, descricao: a.p_descricao, valor: a.p_valor, dia: a.p_dia || diaDe(Date.now()) };
+      if (!a.p_id) b.lancamentos.unshift({ id: 'l' + ++b.n, ...novo });
+      else Object.assign(b.lancamentos.find(l => l.id === a.p_id) || falha('Lançamento não encontrado.'), novo);
+    },
+    excluir_lancamento(b, a) { b.lancamentos = b.lancamentos.filter(l => l.id !== a.p_id); },
     abrir_corrida(b, a) {
       const c = b.corridas.find(c => c.id === a.p_id && c.restaurante_id === ID.restaurante && exclusiva(c));
       if (!c) falha('Essa corrida já está aberta para todos.');
@@ -127,6 +137,14 @@ function criarDemo() {
     papel: p => { papel = p; },
     zerar: () => { mem = semente(); gravar(); },
     async acao(nome, args) { const b = abrirBase(), r = acoes[nome](b, args); gravar(); return r; },
+    async financeiro(mes) {
+      const b = abrirBase(), m = mes.slice(0, 7), no = x => x && diaDe(x).startsWith(m), minhas = b.corridas.filter(c => c.restaurante_id === ID.restaurante);
+      return {
+        lancamentos: b.lancamentos.filter(l => l.dia.startsWith(m)).sort((x, y) => y.dia.localeCompare(x.dia)),
+        fretes: minhas.filter(c => c.forma === 'empresa' && c.pago && no(c.entregue)).reduce((s, c) => s + c.valor, 0),
+        taxas: minhas.filter(c => no(c.cobrada)).reduce((s, c) => s + c.comissao, 0),
+      };
+    },
     async painel() {
       const b = abrirBase(), eu = b.perfis.find(p => p.id === ID[papel]), dia = diaDe, hoje = dia(Date.now());
       const soma = (l, k) => l.reduce((s, c) => s + c[k], 0);
@@ -170,7 +188,7 @@ async function criarSupabase(cfg) {
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const rpc = async (nome, args) => { const { data, error } = await sb.rpc(nome, args); if (error) throw new Error(error.message); return data; };
   return {
-    demo: false, acao: rpc, painel: () => rpc('painel'),
+    demo: false, acao: rpc, painel: () => rpc('painel'), financeiro: mes => rpc('financeiro', { p_mes: mes }),
     logado: async () => !!(await sb.auth.getSession()).data.session,
     async entrar(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });

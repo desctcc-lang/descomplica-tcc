@@ -74,3 +74,8 @@ dialog{border:0;border-radius:12px;padding:24px;width:min(440px,calc(100vw - 32p
 .estrelas button{border:0;padding:0;width:48px;height:48px;font-size:36px;line-height:1;color:var(--sub)}.estrelas .cheia{color:var(--laranja)}
 @media(hover:hover){.estrelas div:hover button{color:var(--laranja)}.estrelas button:hover~button{color:var(--sub)}}
 .vistas{overflow-x:auto}.vistas button{flex:none}
+.caixaMes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 28px;background:var(--laranja);color:#1c1e23;border-radius:10px;padding:clamp(16px,3vw,28px);gap:12px}
+.caixaMes dd{margin:0;font-size:clamp(30px,5vw,56px)}@media(max-width:600px){.caixaMes{grid-template-columns:1fr 1fr}.caixaMes div:last-child{grid-column:1/-1;order:-1}.caixaMes div:last-child dd{font-size:52px}}
+#lVoltar,#fCopiar{width:100%;margin-top:10px}
+.lanc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--linha)}.lanc small{display:block;color:var(--sub);font-size:14px}.lanc b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.lanc div:last-child{grid-column:1/-1;display:flex;gap:4px}.lanc .link{font-size:14px;padding:0 12px 0 0}

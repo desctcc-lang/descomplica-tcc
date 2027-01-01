@@ -108,6 +108,58 @@ function painelEmpresa() {
   const fora = r[filtro || 'total'] - doPeriodo.length;
   $('pLista').innerHTML = (l.map(pedido).join('') || vazio(q ? 'Nenhum pedido com essa busca.' : 'Nenhum pedido aqui neste período.')) + (fora > 0 ? vazio(`Mais ${fora} pedidos antigos não cabem nesta lista. Escolha um período menor.`) : '');
 }
+// ---------- Entradas e saídas da empresa ----------
+const CATS = { entrada: ['Vendas no balcão', 'Vendas por delivery', 'Outras entradas'], saida: ['Ingredientes', 'Embalagens', 'Funcionários', 'Aluguel', 'Água, luz e gás', 'Impostos', 'Equipamentos', 'Outras saídas'] };
+const sinal = (tipo, v) => (tipo === 'entrada' ? '+ ' : '- ') + R$(v);
+const dataBr = x => x.split('-').reverse().join('/');
+let caixa, editando = null;
+function categorias(atual) { const l = CATS[$('lTipo').value]; $('lCat').innerHTML = opcoes(l.map(x => [x, x]), atual || l[0]); }
+function limparLanc() { editando = null; const t = $('lTipo').value; $('fLanc').reset(); $('lTipo').value = t; categorias(); $('lSalvar').textContent = 'Lançar'; $('lVoltar').hidden = true; }
+async function abrirMes() {
+  if (!/^\d{4}-\d{2}$/.test($('mes').value)) $('mes').value = new Date().toLocaleDateString('sv').slice(0, 7);
+  const mes = $('mes').value;
+  try {
+    const r = await fonte.financeiro(mes + '-01');
+    if (mes !== $('mes').value) return;
+    caixa = r;
+  } catch (x) { toast(x.message); return; }
+  const total = t => caixa.lancamentos.filter(l => l.tipo === t).reduce((s, l) => s + l.valor, 0);
+  const entrou = total('entrada'), saiu = total('saida') + caixa.fretes + caixa.taxas;
+  $('fNumeros').innerHTML = [['Entrou', entrou], ['Saiu', saiu], [entrou < saiu ? 'Faltou' : 'Sobrou', Math.abs(entrou - saiu)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${R$(v)}</dd></div>`).join('');
+  const soma = {};
+  for (const l of caixa.lancamentos) { const k = l.tipo + l.categoria; (soma[k] ||= { ...l, valor: 0 }).valor += l.valor; }
+  const linhas = [...Object.values(soma), { tipo: 'saida', categoria: 'Fretes pagos (automático)', valor: caixa.fretes }, { tipo: 'saida', categoria: 'Taxas do site (automático)', valor: caixa.taxas }].filter(x => x.valor).sort((a, b) => a.tipo.localeCompare(b.tipo) || b.valor - a.valor);
+  $('fCats').innerHTML = linhas.map(x => `<tr><td>${esc(x.categoria)}</td><td>${sinal(x.tipo, x.valor)}</td></tr>`).join('') || '<tr><td colspan="2">Nada lançado neste mês.</td></tr>';
+  $('fLista').innerHTML = caixa.lancamentos.map(l => `<div class="lanc"><div><strong>${esc(l.categoria)}</strong><small>${dataBr(l.dia)}${l.descricao ? `. ${esc(l.descricao)}` : ''}</small></div><b>${sinal(l.tipo, l.valor)}</b><div><button class="link" data-lanc="editar" data-id="${esc(l.id)}">Editar</button><button class="link" data-lanc="excluir" data-id="${esc(l.id)}">Excluir</button></div></div>`).join('') || vazio('Lance a primeira entrada ou saída.');
+  $('fCopiar').hidden = !linhas.length;
+}
+$('mes').onchange = () => abrirMes();
+$('lTipo').onchange = () => categorias();
+$('lVoltar').onclick = () => limparLanc();
+categorias();
+$('fLanc').onsubmit = async e => {
+  e.preventDefault(); $('lSalvar').disabled = true;
+  try {
+    const dia = $('lDia').value || null;
+    await fonte.acao('salvar_lancamento', { p_id: editando, p_tipo: $('lTipo').value, p_categoria: $('lCat').value, p_descricao: $('lDesc').value.trim(), p_valor: exigir(centavos($('lValor').value), 'Digite o valor como 120,00.'), p_dia: dia });
+    toast(editando ? 'Lançamento alterado' : 'Lançamento salvo'); limparLanc();
+    $('mes').value = (dia || new Date().toLocaleDateString('sv')).slice(0, 7); await abrirMes();
+  } catch (x) { toast(x.message); } finally { $('lSalvar').disabled = false; }
+};
+$('fLista').onclick = e => {
+  const b = e.target.closest('[data-lanc]'); if (!b) return;
+  const l = caixa.lancamentos.find(l => l.id === b.dataset.id);
+  if (b.dataset.lanc === 'excluir') return abrir({ titulo: 'Excluir lançamento?', texto: `${l.categoria}, ${R$(l.valor)}, ${dataBr(l.dia)}.`, sim: 'Excluir', fazer: async () => { await fonte.acao('excluir_lancamento', { p_id: l.id }); if (editando === l.id) limparLanc(); await abrirMes(); toast('Lançamento excluído'); } });
+  editando = l.id; $('lTipo').value = l.tipo; categorias(l.categoria); $('lValor').value = (l.valor / 100).toFixed(2).replace('.', ','); $('lDesc').value = l.descricao; $('lDia').value = l.dia;
+  $('lSalvar').textContent = 'Salvar alteração'; $('lVoltar').hidden = false; $('fLanc').scrollIntoView({ block: 'start' }); $('lValor').focus({ preventScroll: true });
+};
+$('fCopiar').onclick = async () => {
+  // Texto que começa com = + - @ viraria fórmula na planilha.
+  const txt = x => String(x).replace(/[\t\n\r]/g, ' ').replace(/^[=+\-@]/, "'$&"), num = v => (v / 100).toFixed(2).replace('.', ',');
+  const l = [['Data', 'Tipo', 'Categoria', 'Descrição', 'Valor'], ...caixa.lancamentos.map(x => [dataBr(x.dia), x.tipo === 'entrada' ? 'Entrada' : 'Saída', txt(x.categoria), txt(x.descricao), num(x.tipo === 'entrada' ? x.valor : -x.valor)]), ['', 'Saída', 'Fretes pagos', '', num(-caixa.fretes)], ['', 'Saída', 'Taxas do site', '', num(-caixa.taxas)]];
+  try { await navigator.clipboard.writeText(l.map(x => x.join('\t')).join('\n')); toast('Copiado. Cole na sua planilha'); } catch { toast('O navegador bloqueou a cópia.'); }
+};
+
 $('periodo').onchange = $('busca').oninput = () => painelEmpresa();
 $('vPedidos').addEventListener('click', e => {
   const b = e.target.closest('[data-filtro]'); if (!b) return;
@@ -117,7 +169,8 @@ $('vPedidos').addEventListener('click', e => {
 $('pLista').addEventListener('toggle', e => { const id = e.target.dataset?.pedido; if (id) abertos[e.target.open ? 'add' : 'delete'](id); }, true);
 for (const b of document.querySelectorAll('[data-vista]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-vista]')) x.setAttribute('aria-pressed', x === b);
-  for (const [k, id] of [['chamar', 'vChamar'], ['pedidos', 'vPedidos'], ['favoritos', 'vFavoritos']]) $(id).hidden = b.dataset.vista !== k;
+  for (const [k, id] of [['chamar', 'vChamar'], ['pedidos', 'vPedidos'], ['favoritos', 'vFavoritos'], ['financeiro', 'vFinanceiro']]) $(id).hidden = b.dataset.vista !== k;
+  if (b.dataset.vista === 'financeiro') abrirMes();
 };
 
 const telas = {
@@ -269,6 +322,7 @@ $('btnSair').onclick = async () => { await fonte.sair(); location.reload(); };
 function trocarPapel(p) {
   papelDemo = p; fonte.papel(p);
   for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', b.dataset.papel === p);
+  if (p === 'restaurante' && !$('vFinanceiro').hidden) abrirMes();
   return atualizar();
 }
 for (const b of document.querySelectorAll('[data-papel]')) b.onclick = () => trocarPapel(b.dataset.papel);

@@ -52,6 +52,16 @@ create table public.favoritos (
   entregador_id uuid not null references public.perfis(id) on delete cascade,
   primary key (restaurante_id, entregador_id)
 );
+-- Entradas e saídas do caixa de cada empresa. Nem o admin do site lê esta tabela pelo painel.
+create table public.lancamentos (
+  id uuid primary key default gen_random_uuid(),
+  restaurante_id uuid not null references public.perfis(id) on delete cascade,
+  tipo text not null check (tipo in ('entrada','saida')),
+  categoria text not null, descricao text not null default '',
+  valor integer not null check (valor between 1 and 100000000),
+  dia date not null, criado timestamptz not null default now()
+);
+create index on public.lancamentos (restaurante_id, dia);
 create table public.creditos (
   id bigint generated always as identity primary key,
   restaurante_id uuid not null references public.perfis(id),
@@ -68,9 +78,10 @@ insert into public.ajustes default values;
 alter table public.perfis   enable row level security;
 alter table public.corridas enable row level security;
 alter table public.favoritos enable row level security;
+alter table public.lancamentos enable row level security;
 alter table public.creditos enable row level security;
 alter table public.ajustes  enable row level security;
-revoke all on public.perfis, public.corridas, public.favoritos, public.creditos, public.ajustes from anon, authenticated;
+revoke all on public.perfis, public.corridas, public.favoritos, public.lancamentos, public.creditos, public.ajustes from anon, authenticated;
 
 -- Compara municípios sem diferenciar acento, maiúscula ou espaço sobrando.
 create function public.levai_mun(p_municipio text, p_uf text) returns text
@@ -328,6 +339,51 @@ begin
   if not found then raise exception 'Essa corrida mudou de situação.'; end if;
 end $$;
 
+-- ---------- Financeiro da empresa ----------
+create function public.salvar_lancamento(p_id uuid, p_tipo text, p_categoria text, p_descricao text,
+  p_valor integer, p_dia date) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+  d date := coalesce(p_dia, (now() at time zone 'America/Sao_Paulo')::date);
+begin
+  if p_tipo is null or p_tipo not in ('entrada','saida') then raise exception 'Escolha entrada ou saída.'; end if;
+  if p_valor is null or p_valor not between 1 and 100000000 then raise exception 'Informe um valor válido.'; end if;
+  if coalesce(trim(p_categoria),'') = '' then raise exception 'Escolha a categoria.'; end if;
+  if p_id is null then
+    insert into public.lancamentos (restaurante_id, tipo, categoria, descricao, valor, dia)
+    values (eu.id, p_tipo, left(trim(p_categoria),40), left(trim(coalesce(p_descricao,'')),120), p_valor, d);
+  else
+    update public.lancamentos set tipo = p_tipo, categoria = left(trim(p_categoria),40),
+      descricao = left(trim(coalesce(p_descricao,'')),120), valor = p_valor, dia = d
+      where id = p_id and restaurante_id = eu.id;
+    if not found then raise exception 'Lançamento não encontrado.'; end if;
+  end if;
+end $$;
+
+create function public.excluir_lancamento(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+begin
+  delete from public.lancamentos where id = p_id and restaurante_id = eu.id;
+  if not found then raise exception 'Lançamento não encontrado.'; end if;
+end $$;
+
+-- Um mês do caixa. Fretes pagos pela empresa e taxas do site entram sozinhos, sem lançamento manual.
+create function public.financeiro(p_mes date) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+  i date := date_trunc('month', p_mes)::date; f date := (date_trunc('month', p_mes) + interval '1 month')::date;
+begin
+  return jsonb_build_object(
+    'lancamentos', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'tipo', l.tipo, 'categoria', l.categoria,
+      'descricao', l.descricao, 'valor', l.valor, 'dia', l.dia) order by l.dia desc, l.criado desc)
+      from public.lancamentos l where l.restaurante_id = eu.id and l.dia >= i and l.dia < f), '[]'),
+    'fretes', (select coalesce(sum(valor),0) from public.corridas where restaurante_id = eu.id and forma = 'empresa' and pago
+      and (entregue at time zone 'America/Sao_Paulo')::date >= i and (entregue at time zone 'America/Sao_Paulo')::date < f),
+    'taxas', (select coalesce(sum(comissao),0) from public.corridas where restaurante_id = eu.id
+      and (cobrada at time zone 'America/Sao_Paulo')::date >= i and (cobrada at time zone 'America/Sao_Paulo')::date < f));
+end $$;
+
 -- ---------- Todos ----------
 create function public.salvar_perfil(p_nome text, p_telefone text, p_endereco text, p_pix text,
   p_municipio text, p_uf text, p_avisos boolean) returns void
@@ -465,7 +521,7 @@ revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), p
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
+    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
