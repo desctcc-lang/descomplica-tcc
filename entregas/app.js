@@ -312,7 +312,10 @@ const telas = {
   },
 };
 
-function mostrar(tela) { for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== tela; $('conta').hidden = tela === 'login'; $('menu').hidden = tela === 'login'; $('btnAvisos').hidden = tela === 'admin'; $('btnDados').hidden = tela === 'entregador'; document.body.classList.toggle('comMenu', tela !== 'login'); }
+let publico = true; // capa e cadastro: a atualização automática fica parada
+function mostrar(tela) {
+  publico = ['capa', 'login'].includes(tela); $('btnEntrar').hidden = tela !== 'capa';
+  for (const s of document.querySelectorAll('main>section')) s.hidden = s.id !== tela; $('conta').hidden = $('menu').hidden = publico; $('btnAvisos').hidden = tela === 'admin'; $('btnDados').hidden = tela === 'entregador'; document.body.classList.toggle('comMenu', !publico); }
 function erroGeral(t) { $('erroGeral').textContent = t || ''; $('erroGeral').hidden = !t; }
 
 const vistos = {};
@@ -475,7 +478,7 @@ $('fFav').onsubmit = async e => {
 };
 
 function trocarModo(m) {
-  modo = m; const novo = m === 'cadastrar';
+  modo = m; const novo = m === 'cadastrar'; $('logTit').textContent = novo ? 'Crie sua conta' : 'Entre na sua conta';
   $('soCadastro').hidden = !novo; $('cNome').required = $('cTel').required = $('cMun').required = $('cUf').required = novo; $('btnLogin').textContent = novo ? 'Criar conta' : 'Entrar';
   $('senha').autocomplete = novo ? 'new-password' : 'current-password';
   for (const b of document.querySelectorAll('[data-modo]')) b.setAttribute('aria-pressed', b.dataset.modo === m);
@@ -499,18 +502,33 @@ $('fLogin').onsubmit = async e => {
 $('btnSair').onclick = async () => { try { await desinscrever(); } catch { /* sai mesmo assim */ } await fonte.sair(); location.reload(); };
 
 function trocarPapel(p) {
-  papelDemo = p; fonte.papel(p); ultimo = ''; $('btnCadastro').setAttribute('aria-pressed', false);
+  papelDemo = p; fonte.papel(p); ultimo = ''; $('btnInicio').setAttribute('aria-pressed', false);
   for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', b.dataset.papel === p);
   scrollTo(0, 0);
   if (p === 'restaurante' && onde.restaurante === 'caixa') abrirMes();
   return atualizar();
 }
 for (const b of document.querySelectorAll('[data-papel]')) b.onclick = () => trocarPapel(b.dataset.papel);
-$('btnCadastro').onclick = () => {
+// ---------- Entrada aberta ----------
+// A capa não pede login. O cadastro abre com o perfil já escolhido.
+function irCapa() {
   for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', false);
-  $('btnCadastro').setAttribute('aria-pressed', true); $('fLogin').noValidate = true; $('demoCad').hidden = false;
-  mostrar('login'); trocarModo('cadastrar'); scrollTo(0, 0);
-};
+  $('btnInicio').setAttribute('aria-pressed', true); erroGeral(''); document.title = 'Levaí entregas';
+  mostrar('capa'); scrollTo(0, 0);
+}
+function irConta(k) {
+  if ($('login').hidden) history.pushState({ conta: 1 }, ''); // o botão voltar do celular retorna à capa
+  for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-pressed', false);
+  $('fLogin').noValidate = fonte.demo; $('demoCad').hidden = !fonte.demo;
+  trocarModo(k === 'entrar' ? 'entrar' : 'cadastrar');
+  const r = document.querySelector(`[name=cTipo][value=${k}]`); if (r) { r.checked = true; r.onchange(); }
+  mostrar('login'); scrollTo(0, 0);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-conta]'); if (b) irConta(b.dataset.conta); });
+addEventListener('popstate', () => { if (!$('login').hidden) irCapa(); });
+$('btnInicio').onclick = irCapa;
+$('btnVoltar').onclick = () => history.state?.conta ? history.back() : irCapa();
+$('btnMarca').onclick = () => { if (!$('cliente').hidden) return; if (publico) irCapa(); else ir(MENU[d.eu.tipo][0][0]); };
 $('btnZerar').onclick = () => { fonte.zerar(); trocarPapel(papelDemo); toast('Exemplos restaurados'); };
 
 // ---------- Acompanhamento do cliente ----------
@@ -552,14 +570,14 @@ async function paginaCliente(codigo) {
       fonte = await criarSupabase(cfg); trocarModo('entrar');
       const codigo = location.hash.match(/^#p=([0-9a-f-]{36})$/)?.[1];
       if (codigo) return await paginaCliente(codigo);
-      fonte.vagas().then(n => { $('vagas').hidden = !n; $('vagas').textContent = `Ganhe 50 corridas sem taxa. ${n === 1 ? 'Resta 1 vaga' : `Restam ${n} vagas`} para empresas pioneiras.`; }).catch(() => {});
-      if (await fonte.logado()) await atualizar(); else mostrar('login');
+      fonte.vagas().then(n => { for (const v of document.querySelectorAll('.vagas')) { v.hidden = !n; v.textContent = `Ganhe 50 corridas sem taxa. ${n === 1 ? 'Resta 1 vaga' : `Restam ${n} vagas`} para empresas pioneiras.`; } }).catch(() => {});
+      if (await fonte.logado()) await atualizar(); else irCapa();
     } else { fonte = criarDemo(); $('demo').hidden = false; $('btnSair').hidden = true;
       // Na demonstração, a tela do dono só aparece em endereço terminado em #dono.
-      const aba = document.querySelector('[data-papel=admin]'), abrirDono = () => { const sim = location.hash === '#dono'; aba.hidden = !sim; return trocarPapel(sim ? 'admin' : papelDemo === 'admin' ? 'restaurante' : papelDemo); };
+      const aba = document.querySelector('[data-papel=admin]'), abrirDono = () => { const sim = location.hash === '#dono'; aba.hidden = !sim; if (sim) return trocarPapel('admin'); if (papelDemo === 'admin') papelDemo = 'restaurante'; irCapa(); };
       addEventListener('hashchange', abrirDono); await abrirDono(); }
-    setInterval(() => { if (d && (som || !document.hidden)) atualizar(); }, 6000);
-    document.addEventListener('visibilitychange', () => { if (d && !document.hidden) atualizar(); });
+    setInterval(() => { if (d && !publico && (som || !document.hidden)) atualizar(); }, 6000);
+    document.addEventListener('visibilitychange', () => { if (d && !publico && !document.hidden) atualizar(); });
   } catch (x) { erroGeral(x.message); }
 })();
 }
