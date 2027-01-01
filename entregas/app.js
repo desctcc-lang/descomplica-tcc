@@ -4,7 +4,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const R$ = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const centavos = t => { const s = String(t).replace(/[R$\s]/g, ''); const n = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; return /^-?\d+(\.\d{1,2})?$/.test(n) ? Math.round(n * 100) : NaN; };
 const hora = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const zap = t => { const n = String(t || '').replace(/\D/g, ''); return n.length < 10 ? '' : 'https://wa.me/' + (n.length > 11 ? n : '55' + n); };
+// Número com DDD (10 ou 11 dígitos), com ou sem o 55 do Brasil.
+const numero = t => { const n = String(t || '').replace(/\D/g, '').replace(/^0+(?=\d{10})/, ''); return /^\d{10,11}$/.test(n) ? '55' + n : /^55\d{10,11}$/.test(n) ? n : ''; };
+const zap = (t, msg) => { const n = numero(t); return n && `https://wa.me/${n}${msg ? '?text=' + encodeURIComponent(msg) : ''}`; };
+const TEL_RUIM = 'Informe o WhatsApp com DDD, como (21) 99999-9999.';
 const mapa = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e);
 const link = (url, txt) => url ? `<a class="bt" target="_blank" rel="noopener" href="${esc(url)}">${txt}</a>` : '';
 const bt = (acao, id, txt, forte) => `<button data-acao="${acao}" data-id="${esc(id)}"${forte ? ' class="forte"' : ''}>${txt}</button>`;
@@ -24,7 +27,7 @@ const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador
 // Média de estrelas do entregador, com a quantidade de notas.
 const media = p => p.nota_qtd ? `★ ${(p.nota_soma / p.nota_qtd).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${p.nota_qtd} ${p.nota_qtd === 1 ? 'nota' : 'notas'})` : 'Ainda sem notas';
 const estrelas = c => `<div class="estrelas"><p>${c.nota ? `Sua nota para ${esc(c.entregador.nome)}: ${c.nota} de 5` : `Como foi a entrega de ${esc(c.entregador.nome)}?`}</p><div>${[1, 2, 3, 4, 5].map(n => `<button data-acao="avaliar" data-id="${esc(c.id)}" data-nota="${n}" aria-label="Dar ${n} ${n === 1 ? 'estrela' : 'estrelas'}"${n <= c.nota ? ' class="cheia"' : ''}>${n <= c.nota ? '★' : '☆'}</button>`).join('')}</div></div>`;
-const acoesEmpresa = c => (c.entregador && ATIVAS.includes(c.status) ? link(zap(c.entregador.telefone), 'WhatsApp do entregador') : '') +
+const acoesEmpresa = c => (c.entregador && c.status !== 'cancelada' ? link(zap(c.entregador.telefone, `Olá, ${c.entregador.nome}! Aqui é ${c.restaurante.nome}, sobre o pedido ${c.codigo} do Levaí.`), 'Chamar entregador no WhatsApp') : '') +
   (['aberta', 'aceita'].includes(c.status) ? bt('cancelar_corrida', c.id, 'Cancelar') : '') +
   (falta(c) ? (c.entregador?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1) : '');
 
@@ -143,7 +146,7 @@ const telas = {
     $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
     $('aDias').innerHTML = d.dias.map(x => `<tr><td>${new Date(x.dia + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td>${x.n}</td><td>${R$(x.valor)}</td></tr>`).join('');
     const ent = d.perfis.filter(p => p.tipo === 'entregador').sort((a, b) => a.aprovado - b.aprovado), res = d.perfis.filter(p => p.tipo === 'restaurante');
-    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${media(p)}</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div></article>`).join('') || vazio('Nenhum entregador cadastrado.');
+    $('aEnt').innerHTML = ent.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.aprovado ? 'Liberado' : 'Não liberado'}, ${p.feitas} entregas</small><small>${media(p)}</small><small>${esc(p.telefone)}</small><small>${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}</small></div>${bt(p.aprovado ? 'bloquear' : 'liberar', p.id, p.aprovado ? 'Bloquear' : 'Liberar', !p.aprovado)}</div>${zap(p.telefone) ? `<div class="acoes">${link(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'Chamar no WhatsApp')}</div>` : ''}</article>`).join('') || vazio('Nenhum entregador cadastrado.');
     $('aRest').innerHTML = res.map(p => `<article><div class="cab"><div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas, ${esc(p.telefone)}</small></div><span class="preco">${R$(p.saldo)}</span></div><div class="acoes">${bt('credito', p.id, 'Adicionar crédito')}</div></article>`).join('') || vazio('Nenhum restaurante cadastrado.');
     lista('aCorridas', d.corridas.slice(0, 15), 'admin', 'Nenhuma corrida ainda.');
   },
@@ -215,7 +218,7 @@ $('btnDados').onclick = () => {
   if (eu.tipo === 'restaurante') campos.push({ id: 'endereco', nome: 'Endereço de coleta', valor: eu.endereco });
   if (eu.tipo === 'entregador') campos.push({ id: 'pix', nome: 'Chave Pix para receber', valor: eu.pix }, { id: 'avisos', nome: 'Receber e-mail de corrida nova no meu município', valor: eu.avisos ? 's' : 'n', opcoes: [['s', 'Sim'], ['n', 'Não']] });
   if (eu.tipo !== 'admin') campos.splice(2, 0, { id: 'municipio', nome: 'Município', valor: eu.municipio }, { id: 'uf', nome: 'UF', valor: eu.uf, opcoes: ufs });
-  abrir({ titulo: 'Meus dados', campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Informe município e UF.'); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
+  abrir({ titulo: 'Meus dados', campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Informe município e UF.'); if (eu.tipo !== 'admin' && !numero(v.telefone)) throw new Error(TEL_RUIM); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
 };
 
 $('fCorrida').onsubmit = async e => {
@@ -239,6 +242,7 @@ $('cTipo').onchange = () => { const ent = $('cTipo').value === 'entregador'; $('
 $('fLogin').onsubmit = async e => {
   e.preventDefault(); $('btnLogin').disabled = true; erroGeral('');
   try {
+    if (modo === 'cadastrar' && !numero($('cTel').value)) throw new Error(TEL_RUIM);
     if (modo === 'entrar') await fonte.entrar($('email').value, $('senha').value);
     else if (!await fonte.cadastrar($('email').value, $('senha').value, { tipo: $('cTipo').value, nome: $('cNome').value, telefone: $('cTel').value, endereco: $('cEnd').value, municipio: $('cMun').value, uf: $('cUf').value, pix: $('cPix').value })) {
       trocarModo('entrar'); toast('Conta criada. Confirme pelo link enviado ao seu e-mail.'); return;
