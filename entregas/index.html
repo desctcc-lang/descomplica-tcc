@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levaí entregas</title>
+<meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha a comissão por corrida, créditos e cadastros. Três telas em laranja e asfalto, com dados de exemplo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo band">
+  <div class="marca">
+    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M8 14h32v27a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="#fff"/><path d="M30 14h10v27a3 3 0 0 1-3 3h-7z" fill="#ffd2bd"/><path d="M16 14V9a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v5" fill="none" stroke="#fff" stroke-width="4"/><path d="M14 29h15m-6-7 7 7-7 7" fill="none" stroke="#1c1e23" stroke-width="4"/></svg>
+    <strong>Levaí</strong>
+  </div>
+  <div id="conta" hidden><button id="btnDados" class="claro">Meus dados</button><button id="btnSair" class="claro">Sair</button></div>
+</header>
+<nav id="demo" class="band" aria-label="Telas da demonstração" hidden>
+  <div class="abas"><button data-papel="restaurante">Restaurante</button><button data-papel="entregador">Entregador</button><button data-papel="admin">Meu painel</button></div>
+  <p>Demonstração com nomes e valores de exemplo. <button id="btnZerar" class="link">Recomeçar</button></p>
+</nav>
+<p id="erroGeral" class="band erro" role="alert" hidden></p>
+
+<main>
+<section id="login" class="band" hidden>
+  <div class="frase"><h1>Restaurante chama, motoboy aceita.</h1><p>O pagamento da corrida vai direto do restaurante para o entregador, por Pix.</p></div>
+  <form id="fLogin" class="caixa">
+    <div class="abas"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="cadastrar">Criar conta</button></div>
+    <div id="soCadastro" hidden>
+      <label for="cTipo">Eu sou</label><select id="cTipo"><option value="restaurante">Restaurante</option><option value="entregador">Entregador</option></select>
+      <label for="cNome">Nome</label><input id="cNome" maxlength="80" autocomplete="name">
+      <label for="cTel">WhatsApp com DDD</label><input id="cTel" type="tel" maxlength="20" autocomplete="tel">
+      <div id="cEndBox"><label for="cEnd">Endereço de coleta</label><input id="cEnd" maxlength="200"></div>
+      <div id="cPixBox" hidden><label for="cPix">Chave Pix para receber</label><input id="cPix" maxlength="120"></div>
+    </div>
+    <label for="email">E-mail</label><input id="email" type="email" required autocomplete="username">
+    <label for="senha">Senha</label><input id="senha" type="password" required minlength="6" autocomplete="current-password">
+    <button class="forte" id="btnLogin">Entrar</button>
+  </form>
+</section>
+
+<section id="restaurante" class="band" hidden>
+  <div class="titulo"><h1>Chamar entregador</h1><p class="saldo"><b id="rSaldo"></b><span id="rSaldoTxt"></span></p></div>
+  <div class="duas">
+    <form id="fCorrida" class="caixa">
+      <label for="destino">Endereço da entrega</label><input id="destino" required maxlength="200" placeholder="Rua, número e complemento">
+      <label for="bairro">Bairro</label><input id="bairro" required maxlength="80">
+      <div class="par"><div><label for="cliente">Cliente</label><input id="cliente" required maxlength="80"></div>
+      <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
+      <label for="valor">Valor pago ao entregador</label><input id="valor" required inputmode="decimal" placeholder="8,00">
+      <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
+      <button class="forte">Chamar entregador</button>
+      <p class="nota" id="rNota"></p>
+    </form>
+    <div><h2>Em andamento</h2><div id="rAtivas" class="lista"></div><h2>Encerradas</h2><div id="rFim" class="lista"></div></div>
+  </div>
+</section>
+
+<section id="entregador" class="band" hidden>
+  <div class="titulo"><h1>Corridas disponíveis</h1><p class="saldo"><b id="eHoje"></b><span id="eTxt"></span></p></div>
+  <p id="eAviso" class="aviso" hidden>Seu cadastro está em análise. As corridas aparecem aqui assim que ele for liberado.</p>
+  <div class="duas iguais">
+    <div><h2>Para aceitar</h2><div id="eAbertas" class="lista"></div></div>
+    <div><h2>Minhas corridas</h2><div id="eMinhas" class="lista"></div><h2>Entregues</h2><div id="eFim" class="lista"></div></div>
+  </div>
+</section>
+
+<section id="admin" class="band" hidden>
+  <div class="titulo"><h1>Comissões</h1><button id="btnComissao"></button></div>
+  <dl class="numeros" id="aNumeros"></dl>
+  <div class="duas iguais">
+    <div><h2>Últimos 7 dias</h2><table><thead><tr><th>Dia</th><th>Entregas</th><th>Comissão</th></tr></thead><tbody id="aDias"></tbody></table></div>
+    <div><h2>Entregadores</h2><div id="aEnt" class="lista"></div></div>
+  </div>
+  <h2>Restaurantes</h2><div id="aRest" class="lista grade"></div>
+  <h2>Corridas recentes</h2><div id="aCorridas" class="lista"></div>
+</section>
+</main>
+
+<dialog id="dlg"><form id="fDlg"><h2 id="dTit"></h2><p id="dTxt"></p><div id="dCampos"></div><p id="dErro" class="erro" role="alert"></p><div class="acoes"><button type="button" id="dNao">Voltar</button><button class="forte" id="dSim"></button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

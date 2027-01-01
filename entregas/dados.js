@@ -1,0 +1,121 @@
+// Duas fontes de dados com a mesma interface: demonstração e Supabase.
+// Ambas respondem a painel() e acao(nome, args); as regras oficiais estão em banco.sql.
+function criarDemo() {
+  const CHAVE = 'levai-demo-1', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const atras = min => new Date(Date.now() - min * 60000).toISOString();
+  const falha = m => { throw new Error(m); };
+  function semente() {
+    const P = (id, tipo, nome, telefone, endereco, pix, saldo, aprovado) => ({ id, tipo, nome, telefone, endereco, pix, saldo, aprovado });
+    const perfis = [
+      P('r1', 'restaurante', 'Pizzaria do Largo', '(00) 95550-0101', 'Rua das Palmeiras, 120, Centro', '', 2350, true),
+      P('r2', 'restaurante', 'Marmita da Nice', '(00) 95550-0102', 'Av. Brasil, 845, Jardim América', '', 400, true),
+      P('e1', 'entregador', 'Rafael Motoboy', '(00) 95550-0201', '', 'rafael@exemplo.com', 0, true),
+      P('e2', 'entregador', 'Jô Entregas', '(00) 95550-0202', '', 'jo@exemplo.com', 0, true),
+      P('e3', 'entregador', 'Duda Lima', '(00) 95550-0203', '', 'duda@exemplo.com', 0, false),
+      P('a1', 'admin', 'Dono do app', '', '', '', 0, true)];
+    let n = 100; const corridas = [];
+    const C = (r, e, status, destino, bairro, cliente, valor, min, pago, obs = '') => corridas.unshift({ id: 'c' + ++n, codigo: n, restaurante_id: r, entregador_id: e, status, destino, bairro, cliente, telefone: '(00) 95550-0300', obs, valor, comissao: 50, pago, criada: atras(min), entregue: status === 'entregue' ? atras(min - 30) : null });
+    for (let d = 6; d >= 1; d--) for (let i = 0; i < [5, 8, 7, 4, 6, 9][d - 1]; i++)
+      C(i % 3 ? 'r1' : 'r2', i % 2 ? 'e1' : 'e2', 'entregue', `Rua das Flores, ${100 + i * 37}`, ['Centro', 'Vila Nova', 'Jardim América'][i % 3], ['Ana', 'Bruno', 'Carla', 'Davi'][i % 4], 700 + i % 4 * 100, d * 1440 + i * 12, true);
+    C('r1', 'e1', 'entregue', 'Rua Ipê, 88', 'Vila Nova', 'Marcos', 900, 75, false);
+    C('r1', 'e2', 'coletada', 'Rua do Sol, 410, ap. 32', 'Boa Vista', 'Helena', 1000, 24, false, 'Interfone 32');
+    C('r2', null, 'aberta', 'Rua Sete, 219', 'Centro', 'Paulo', 750, 6, false);
+    C('r1', null, 'aberta', 'Av. das Acácias, 1500', 'Jardim América', 'Lívia', 1100, 2, false, 'Levar troco para R$ 100');
+    return { comissao: 50, perfis, corridas, n };
+  }
+  let mem;
+  const ler = () => { try { mem = JSON.parse(localStorage.getItem(CHAVE)) || mem; } catch { /* sem armazenamento: fica na memória */ } return mem ||= semente(); };
+  const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(mem)); } catch { /* idem */ } };
+  let papel = 'restaurante';
+  const ID = { restaurante: 'r1', entregador: 'e1', admin: 'a1' };
+  const reservado = (b, r) => b.corridas.filter(c => c.restaurante_id === r && ATIVAS.includes(c.status)).reduce((s, c) => s + c.comissao, 0);
+  const troca = (b, id, de, novo, msg, dono) => {
+    const c = b.corridas.find(c => c.id === id && de.includes(c.status) && (!dono || c[dono] === ID[papel]));
+    if (!c) falha(msg);
+    return Object.assign(c, novo);
+  };
+  const mudou = 'Essa corrida mudou de situação.';
+  const acoes = {
+    criar_corrida(b, a) {
+      const eu = b.perfis.find(p => p.id === ID.restaurante);
+      if (!eu.endereco) falha('Cadastre o endereço de coleta em Meus dados.');
+      if (!(a.p_valor >= 100 && a.p_valor <= 50000)) falha('O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.');
+      if (eu.saldo - reservado(b, eu.id) < b.comissao) falha('Crédito insuficiente. Peça uma recarga para chamar entregador.');
+      b.n++;
+      b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, pago: false, criada: atras(0), entregue: null });
+    },
+    cancelar_corrida: (b, a) => troca(b, a.p_id, ['aberta', 'aceita'], { status: 'cancelada' }, 'Essa corrida não pode mais ser cancelada.', 'restaurante_id'),
+    marcar_pago: (b, a) => troca(b, a.p_id, ['entregue'], { pago: true }, 'Só dá para pagar corrida entregue.', 'restaurante_id'),
+    aceitar_corrida(b, a) {
+      if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro ainda não está liberado.');
+      if (b.corridas.filter(c => c.entregador_id === ID.entregador && ['aceita', 'coletada'].includes(c.status)).length >= 3) falha('Você já tem 3 corridas em andamento.');
+      troca(b, a.p_id, ['aberta'], { status: 'aceita', entregador_id: ID.entregador }, 'Outro entregador já pegou essa corrida.');
+    },
+    desistir_corrida: (b, a) => troca(b, a.p_id, ['aceita'], { status: 'aberta', entregador_id: null }, 'Você não pode mais desistir dessa corrida.', 'entregador_id'),
+    coletar_corrida: (b, a) => troca(b, a.p_id, ['aceita'], { status: 'coletada' }, mudou, 'entregador_id'),
+    entregar_corrida(b, a) {
+      const c = troca(b, a.p_id, ['coletada'], { status: 'entregue', entregue: atras(0) }, mudou, 'entregador_id');
+      b.perfis.find(p => p.id === c.restaurante_id).saldo -= c.comissao;
+    },
+    salvar_perfil: (b, a) => Object.assign(b.perfis.find(p => p.id === ID[papel]), { nome: a.p_nome, telefone: a.p_telefone, endereco: a.p_endereco, pix: a.p_pix }),
+    adm_credito(b, a) {
+      const p = b.perfis.find(p => p.id === a.p_id);
+      if (!a.p_valor) falha('Informe um valor válido.');
+      if (p.saldo + a.p_valor < reservado(b, p.id)) falha('O saldo ficaria menor que o reservado para corridas abertas.');
+      p.saldo += a.p_valor;
+    },
+    adm_situacao: (b, a) => { b.perfis.find(p => p.id === a.p_id).aprovado = a.p_aprovado; },
+    adm_comissao(b, a) { if (!(a.p_valor >= 0 && a.p_valor <= 10000)) falha('Informe um valor válido.'); b.comissao = a.p_valor; },
+  };
+  return {
+    demo: true,
+    papel: p => { papel = p; },
+    zerar: () => { mem = semente(); gravar(); },
+    async acao(nome, args) { const b = ler(); acoes[nome](b, args); gravar(); },
+    async painel() {
+      const b = ler(), eu = b.perfis.find(p => p.id === ID[papel]), dia = d => new Date(d).toLocaleDateString('sv');
+      const soma = (l, k) => l.reduce((s, c) => s + c[k], 0), hoje = dia(Date.now());
+      const r = { eu, comissao: b.comissao };
+      r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && c.status === 'aberta')).map(c => {
+        const ve = papel !== 'entregador' || c.entregador_id === eu.id;
+        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), entregador: b.perfis.find(p => p.id === c.entregador_id) || null };
+      });
+      const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
+      if (papel === 'restaurante') r.reservado = reservado(b, eu.id);
+      else if (papel === 'entregador') {
+        const m = fim.filter(c => c.entregador_id === eu.id);
+        Object.assign(r, { ganho_hoje: soma(deHoje(m), 'valor'), a_receber: soma(m.filter(c => !c.pago), 'valor'), feitas: m.length });
+      } else {
+        Object.assign(r, { com_hoje: soma(deHoje(fim), 'comissao'), com_mes: soma(fim.filter(c => dia(c.entregue).slice(0, 7) === hoje.slice(0, 7)), 'comissao'), com_total: soma(fim, 'comissao'), feitas: fim.length });
+        r.dias = [0, 1, 2, 3, 4, 5, 6].map(i => { const t = new Date(); t.setDate(t.getDate() - i); const l = fim.filter(c => dia(c.entregue) === dia(t)); return { dia: dia(t), n: l.length, valor: soma(l, 'comissao') }; });
+        r.perfis = b.perfis.filter(p => p.tipo !== 'admin').map(p => ({ ...p, feitas: fim.filter(c => c.restaurante_id === p.id || c.entregador_id === p.id).length }));
+      }
+      return r;
+    },
+  };
+}
+
+async function criarSupabase(cfg) {
+  await new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+    s.onload = ok; s.onerror = () => erro(new Error('Sem conexão. Recarregue a página.'));
+    document.head.append(s);
+  });
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  const rpc = async (nome, args) => { const { data, error } = await sb.rpc(nome, args); if (error) throw new Error(error.message); return data; };
+  return {
+    demo: false, acao: rpc, painel: () => rpc('painel'),
+    logado: async () => !!(await sb.auth.getSession()).data.session,
+    async entrar(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/confirm/i.test(error.message) ? 'Confirme seu e-mail antes de entrar.' : 'Não foi possível entrar. Confira e-mail e senha.');
+    },
+    async cadastrar(email, password, dados) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: dados } });
+      if (error) throw new Error('Não foi possível criar a conta: ' + error.message);
+      return !!data.session;
+    },
+    sair: () => sb.auth.signOut(),
+  };
+}
