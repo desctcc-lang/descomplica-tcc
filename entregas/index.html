@@ -42,7 +42,7 @@
 </section>
 
 <section id="restaurante" class="band" hidden>
-  <div class="abas vistas" role="group" aria-label="Telas da empresa"><button data-vista="chamar" aria-pressed="true">Chamar entregador</button><button data-vista="pedidos" aria-pressed="false">Painel de pedidos <span id="rPagar" class="selo" hidden></span></button></div>
+  <div class="abas vistas" role="group" aria-label="Telas da empresa"><button data-vista="chamar" aria-pressed="true">Chamar entregador</button><button data-vista="pedidos" aria-pressed="false">Painel de pedidos <span id="rPagar" class="selo" hidden></span></button><button data-vista="favoritos" aria-pressed="false">Favoritos</button></div>
   <div id="vChamar">
   <div class="titulo"><h1>Chamar entregador</h1><p class="saldo"><b id="rSaldo"></b><span id="rSaldoTxt"></span></p></div>
   <div class="duas">
@@ -54,12 +54,20 @@
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
       <label for="valor">Valor do frete</label><input id="valor" required inputmode="decimal" placeholder="8,00">
       <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, direto ao motoboy</option><option value="cliente">O cliente, na entrega</option></select>
+      <div id="boxFav" hidden><label for="favPrimeiro">Quem chamar primeiro</label><select id="favPrimeiro"><option value="s">Meus favoritos, todos após 5 minutos</option><option value="n">Todos de uma vez</option></select></div>
       <label for="obs">Observação (opcional)</label><input id="obs" maxlength="300" placeholder="Levar máquina, troco para 50">
       <button class="forte">Chamar entregador</button>
       <p class="nota" id="rNota"></p>
     </form>
     <div><h2>Em andamento</h2><div id="rAtivas" class="lista"></div></div>
   </div>
+  </div>
+  <div id="vFavoritos" hidden>
+    <div class="titulo"><div><h1>Motoboys favoritos</h1><p class="nota">Eles veem suas corridas primeiro. Se nenhum aceitar em 5 minutos, a corrida abre para os demais.</p></div></div>
+    <div class="duas iguais">
+      <form id="fFav" class="caixa"><label for="favTel">WhatsApp do motoboy que você já conhece</label><input id="favTel" type="tel" required maxlength="20" placeholder="(21) 99999-9999"><button class="forte">Adicionar favorito</button><p class="nota">Ele precisa ter cadastro liberado no site. Você também pode favoritar pelo painel de pedidos quem já atendeu sua empresa.</p></form>
+      <div><h2>Minha lista</h2><div id="lFav" class="lista"></div></div>
+    </div>
   </div>
   <div id="vPedidos" hidden>
     <div class="titulo"><div><h1>Painel de pedidos</h1><p class="nota">Outras empresas não têm acesso a estes pedidos.</p></div>

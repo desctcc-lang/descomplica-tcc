@@ -5,7 +5,7 @@ const R$ = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency:
 const centavos = t => { const s = String(t).replace(/[R$\s]/g, ''); const n = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; return /^-?\d+(\.\d{1,2})?$/.test(n) ? Math.round(n * 100) : NaN; };
 const hora = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 // Número com DDD (10 ou 11 dígitos), com ou sem o 55 do Brasil.
-const numero = t => { const n = String(t || '').replace(/\D/g, '').replace(/^0+(?=\d{10})/, ''); return /^\d{10,11}$/.test(n) ? '55' + n : /^55\d{10,11}$/.test(n) ? n : ''; };
+const numero = t => { const n = String(t || '').replace(/\D/g, '').replace(/^0(?=[1-9])/, '').replace(/^55(?=0?\d{10,11}$)/, '').replace(/^0(?=[1-9])/, ''); return /^\d{10,11}$/.test(n) ? '55' + n : ''; };
 const zap = (t, msg) => { const n = numero(t); return n && `https://wa.me/${n}${msg ? '?text=' + encodeURIComponent(msg) : ''}`; };
 const TEL_RUIM = 'Informe o WhatsApp com DDD, como (21) 99999-9999.';
 const mapa = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e);
@@ -22,13 +22,16 @@ let fonte, d, ultimo = '', modo = 'entrar', papelDemo = 'restaurante', vez = 0, 
 
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tempoToast); tempoToast = setTimeout(() => $('toast').hidden = true, 4000); };
 
-const avisos = (n, c) => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador' : 'entregadores'} de ${esc(c.municipio)}` : `Nenhum entregador de ${esc(c.municipio)} recebeu aviso por e-mail`;
+const avisos = n => n ? `Aviso por e-mail para ${n} ${n === 1 ? 'entregador' : 'entregadores'}` : 'Nenhum entregador recebeu aviso por e-mail';
 
 // Média de estrelas do entregador, com a quantidade de notas.
 const media = p => p.nota_qtd ? `★ ${(p.nota_soma / p.nota_qtd).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${p.nota_qtd} ${p.nota_qtd === 1 ? 'nota' : 'notas'})` : 'Ainda sem notas';
 const estrelas = c => `<div class="estrelas"><p>${c.nota ? `Sua nota para ${esc(c.entregador.nome)}: ${c.nota} de 5` : `Como foi a entrega de ${esc(c.entregador.nome)}?`}</p><div>${[1, 2, 3, 4, 5].map(n => `<button data-acao="avaliar" data-id="${esc(c.id)}" data-nota="${n}" aria-label="Dar ${n} ${n === 1 ? 'estrela' : 'estrelas'}"${n <= c.nota ? ' class="cheia"' : ''}>${n <= c.nota ? '★' : '☆'}</button>`).join('')}</div></div>`;
-const acoesEmpresa = c => (c.entregador && c.status !== 'cancelada' ? link(zap(c.entregador.telefone, `Olá, ${c.entregador.nome}! Aqui é ${c.restaurante.nome}, sobre o pedido ${c.codigo} do Levaí.`), 'Chamar entregador no WhatsApp') : '') +
+const favorito = e => d.favoritos?.some(f => f.id === e.id);
+const soHora = x => new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const acoesEmpresa = c => (c.exclusiva ? bt('abrir_corrida', c.id, 'Abrir para todos agora') : '') + (c.entregador && c.status !== 'cancelada' ? link(zap(c.entregador.telefone, `Olá, ${c.entregador.nome}! Aqui é ${c.restaurante.nome}, sobre o pedido ${c.codigo} do Levaí.`), 'Chamar entregador no WhatsApp') : '') +
   (['aberta', 'aceita'].includes(c.status) ? bt('cancelar_corrida', c.id, 'Cancelar') : '') +
+  (c.entregador ? `<button data-acao="favoritar" data-id="${esc(c.entregador.id)}" data-fav="${favorito(c.entregador) ? '' : 1}">${favorito(c.entregador) ? 'Remover dos favoritos' : 'Favoritar entregador'}</button>` : '') +
   (falta(c) ? (c.entregador?.pix ? bt('copiar', c.id, 'Copiar Pix') : '') + bt('marcar_pago', c.id, 'Já paguei', 1) : '');
 
 function cartao(c, tipo) {
@@ -48,7 +51,7 @@ function cartao(c, tipo) {
   } else if (ativa) acoes = bt('adm_cancelar', c.id, 'Cancelar corrida');
   const pessoa = e ? `<small>Entregador: ${esc(e.nome)}, ${media(e)}${tipo === 'restaurante' && deve && e.pix ? `. Pix: ${esc(e.pix)}` : ''}</small>` : '';
   const passo = { aberta: 1, aceita: 2, coletada: 3 }[c.status];
-  return `<article${ocupada ? ' class="ocupada"' : ''}><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados, c)}</small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
+  return `<article${ocupada ? ' class="ocupada"' : ''}><div class="cab"><div><strong>${situacao}</strong><small>Corrida ${c.codigo}, ${hora(c.criada)}</small><small>${forma}</small>${tipo !== 'entregador' && c.status === 'aberta' ? `<small>${avisos(c.avisados)}</small>` : ''}${c.exclusiva ? `<small><b>${tipo === 'entregador' ? 'Você é favorito desta empresa. Prioridade' : 'Só para favoritos'} até ${soHora(c.libera_em)}</b></small>` : ''}${tipo === 'entregador' ? '' : pessoa}${tipo === 'admin' ? `<small>Comissão: ${R$(c.comissao)}</small>` : ''}</div><span class="preco">${R$(c.valor)}</span></div>` +
     (passo && !(tipo === 'entregador' && (ocupada || c.status === 'aberta')) ? `<div class="etapas" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= passo ? ' class="ok"' : ''}></i>`).join('')}</div>` : '') +
     `<ul class="rota"><li>${esc(r.nome)}<small>${esc(r.endereco)}</small></li><li>${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}<small>${c.destino ? `${esc(c.destino)}, ${esc(c.cliente)}` : ocupada ? 'Outro entregador ficou com esta corrida' : 'Endereço completo depois de aceitar'}</small></li></ul>` +
     (c.obs ? `<p class="nota">Observação: ${esc(c.obs)}</p>` : '') + (acoes ? `<div class="acoes">${acoes}</div>` : '') + '</article>';
@@ -86,7 +89,7 @@ function pedido(c) {
   const dados = [['Entregador responsável', e ? `${esc(e.nome)}<br>${media(e)}` : 'Nenhum'], ['Telefone do entregador', esc(e?.telefone) || 'Não informado'], ['Cliente', esc(c.cliente)], ['Telefone do cliente', esc(c.telefone) || 'Não informado'], ['Endereço da entrega', `${esc(c.destino)}, ${esc(c.bairro)}, ${esc(c.municipio)}/${esc(c.uf)}`], ['Frete', `${R$(c.valor)}. ${frete}`], ['Taxa do site', taxa], ['Observação', esc(c.obs) || 'Nenhuma']];
   if (falta(c) && e?.pix) dados.splice(2, 0, ['Chave Pix do entregador', esc(e.pix)]);
   const acoes = acoesEmpresa(c);
-  return `<details class="pedido" data-pedido="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary><span><strong>Pedido ${c.codigo}</strong><small>${hora(c.criada)}</small></span><span><strong>${AGORA[c.status]}</strong><small>${falta(c) ? 'Frete a pagar' : e ? `Com ${esc(e.nome)}` : 'Sem entregador'}</small></span><span>${esc(c.cliente)}<small>${esc(c.bairro)}</small></span><span class="preco">${R$(c.valor)}</span></summary>` +
+  return `<details class="pedido" data-pedido="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary><span><strong>Pedido ${c.codigo}</strong><small>${hora(c.criada)}</small></span><span><strong>${AGORA[c.status]}</strong><small>${falta(c) ? 'Frete a pagar' : e ? `Com ${esc(e.nome)}` : c.exclusiva ? `Só favoritos até ${soHora(c.libera_em)}` : 'Sem entregador'}</small></span><span>${esc(c.cliente)}<small>${esc(c.bairro)}</small></span><span class="preco">${R$(c.valor)}</span></summary>` +
     `<div class="dentro"><ol class="tempo">${linha}</ol><dl class="ficha">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>${c.status === 'entregue' && e ? estrelas(c) : ''}${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div></details>`;
 }
 
@@ -114,7 +117,7 @@ $('vPedidos').addEventListener('click', e => {
 $('pLista').addEventListener('toggle', e => { const id = e.target.dataset?.pedido; if (id) abertos[e.target.open ? 'add' : 'delete'](id); }, true);
 for (const b of document.querySelectorAll('[data-vista]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-vista]')) x.setAttribute('aria-pressed', x === b);
-  $('vChamar').hidden = b.dataset.vista !== 'chamar'; $('vPedidos').hidden = b.dataset.vista !== 'pedidos';
+  for (const [k, id] of [['chamar', 'vChamar'], ['pedidos', 'vPedidos'], ['favoritos', 'vFavoritos']]) $(id).hidden = b.dataset.vista !== k;
 };
 
 const telas = {
@@ -128,6 +131,8 @@ const telas = {
     const p = d.resumo.tudo.pagar;
     $('rPagar').hidden = !p; $('rPagar').textContent = `${p} a pagar`;
     painelEmpresa();
+    $('boxFav').hidden = !d.favoritos.some(f => f.aprovado);
+    $('lFav').innerHTML = d.favoritos.map(f => `<article><strong>${esc(f.nome)}</strong><p class="nota">${media(f)}${f.aprovado ? '' : '. Cadastro bloqueado, não recebe corridas'}</p><div class="acoes">${link(zap(f.telefone, `Olá, ${f.nome}! Aqui é ${d.eu.nome}, pelo Levaí.`), 'Chamar no WhatsApp')}<button data-acao="favoritar" data-id="${esc(f.id)}" data-fav="">Remover</button></div></article>`).join('') || vazio('Nenhum favorito ainda.');
   },
   entregador() {
     $('eHoje').textContent = R$(d.ganho_hoje);
@@ -190,11 +195,15 @@ $('fDlg').onsubmit = async e => {
 };
 const exigir = (v, m) => { if (Number.isNaN(v)) throw new Error(m); return v; };
 
-const OK = { aceitar_corrida: 'Corrida aceita', coletar_corrida: 'Coleta registrada', marcar_pago: 'Pagamento registrado' };
+const OK = { aceitar_corrida: 'Corrida aceita', coletar_corrida: 'Coleta registrada', marcar_pago: 'Pagamento registrado', abrir_corrida: 'Corrida aberta para todos' };
 document.querySelector('main').addEventListener('click', async e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
   const { acao, id } = b.dataset, c = d.corridas.find(c => c.id === id), p = d.perfis?.find(p => p.id === id);
   const confirma = (titulo, texto, sim, ok) => abrir({ titulo, texto, sim, fazer: () => agir(acao, { p_id: id }, ok) });
+  if (acao === 'favoritar') {
+    try { await agir(acao, { p_id: id, p_favorito: !!b.dataset.fav }, b.dataset.fav ? 'Motoboy adicionado aos favoritos' : 'Motoboy removido dos favoritos'); } catch (x) { toast(x.message); }
+    return;
+  }
   if (acao === 'avaliar') {
     const nota = +b.dataset.nota;
     try { await agir('avaliar_corrida', { p_id: id, p_nota: nota }, `Nota ${nota} registrada`); document.querySelector(`[data-id="${id}"][data-nota="${nota}"]`)?.focus({ preventScroll: true }); } catch (x) { toast(x.message); }
@@ -222,14 +231,19 @@ $('btnDados').onclick = () => {
 };
 
 $('fCorrida').onsubmit = async e => {
-  e.preventDefault(); const b = e.submitter || e.target.querySelector('.forte'), v = id => $(id).value.trim(); b.disabled = true;
+  e.preventDefault(); const b = e.submitter || e.target.querySelector('.forte'), v = id => $(id).value.trim(), fav = !$('boxFav').hidden && v('favPrimeiro') === 's'; b.disabled = true;
   try {
-    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('cliente'), p_telefone: v('telCliente'), p_valor: exigir(centavos(v('valor')), 'Digite o valor como 8,00.'), p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf') }, n => `Corrida publicada. ${n ? `${n} ${n === 1 ? 'entregador avisado' : 'entregadores avisados'} por e-mail${fonte.demo ? ' (simulado)' : ''}` : 'Nenhum aviso por e-mail enviado'}`);
-    const manter = ['valor', 'forma', 'municipio', 'uf'].map(i => [i, $(i).value]); e.target.reset(); for (const [i, x] of manter) $(i).value = x; notaForma();
+    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('cliente'), p_telefone: v('telCliente'), p_valor: exigir(centavos(v('valor')), 'Digite o valor como 8,00.'), p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, n => `Corrida publicada${fav ? ' para seus favoritos' : ''}. ${n ? `${n} ${n === 1 ? 'entregador avisado' : 'entregadores avisados'} por e-mail${fonte.demo ? ' (simulado)' : ''}` : 'Nenhum aviso por e-mail enviado'}`);
+    const manter = ['valor', 'forma', 'municipio', 'uf', 'favPrimeiro'].map(i => [i, $(i).value]); e.target.reset(); for (const [i, x] of manter) $(i).value = x; notaForma();
   } catch (x) { toast(x.message); } finally { b.disabled = false; }
 };
 
 $('valor').oninput = $('forma').onchange = () => notaForma();
+
+$('fFav').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('.forte'); b.disabled = true;
+  try { await agir('favoritar_telefone', { p_telefone: $('favTel').value }, nome => `${nome} entrou nos favoritos`); e.target.reset(); } catch (x) { toast(x.message); } finally { b.disabled = false; }
+};
 
 function trocarModo(m) {
   modo = m; const novo = m === 'cadastrar';

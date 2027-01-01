@@ -73,3 +73,4 @@ dialog{border:0;border-radius:12px;padding:24px;width:min(440px,calc(100vw - 32p
 .media{white-space:nowrap}.estrelas{grid-column:1/-1;border-top:1.5px solid var(--linha);padding-top:14px}.estrelas p{font-weight:600}
 .estrelas button{border:0;padding:0;width:48px;height:48px;font-size:36px;line-height:1;color:var(--sub)}.estrelas .cheia{color:var(--laranja)}
 @media(hover:hover){.estrelas div:hover button{color:var(--laranja)}.estrelas button:hover~button{color:var(--sub)}}
+.vistas{overflow-x:auto}.vistas button{flex:none}

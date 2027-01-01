@@ -1,7 +1,7 @@
 // Duas fontes de dados com a mesma interface: demonstração e Supabase.
 // Ambas respondem a painel() e acao(nome, args); as regras oficiais estão em banco.sql.
 function criarDemo() {
-  const CHAVE = 'levai-demo-6', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-7', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
@@ -29,13 +29,19 @@ function criarDemo() {
       c.nota = c.codigo % 7 ? 5 : 4;
       const e = perfis.find(p => p.id === c.entregador_id); e.nota_soma += c.nota; e.nota_qtd++;
     }
-    return { comissao: 50, perfis, corridas, n };
+    return { comissao: 50, favoritos: [{ r: 'r1', e: 'e1' }], perfis, corridas, n };
   }
   let mem;
   const ler = () => { try { mem = JSON.parse(localStorage.getItem(CHAVE)) || mem; } catch { /* sem armazenamento: fica na memória */ } return mem ||= semente(); };
+  const exclusiva = c => c.status === 'aberta' && new Date(c.libera_em || 0) > Date.now();
+  const ehFav = (b, r, e) => b.favoritos.some(f => f.r === r && f.e === e);
+  const avisar = (b, c, fav) => b.perfis.filter(p => p.tipo === 'entregador' && p.aprovado && p.avisos && p.municipio && (fav ? ehFav(b, c.restaurante_id, p.id) : mun(p.municipio, p.uf) === mun(c.municipio, c.uf) && !(c.aviso_geral !== undefined && ehFav(b, c.restaurante_id, p.id)))).length;
+  const tel = t => String(t || '').replace(/\D/g, '').replace(/^0(?=[1-9])/, '').replace(/^55(?=0?\d{10,11}$)/, '').replace(/^0(?=[1-9])/, '');
   // A lista zera à meia-noite: corrida que ninguém aceitou no dia expira, sem taxa.
   const diaDe = x => new Date(x).toLocaleDateString('sv');
-  const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) c.status = 'expirada'; return b; };
+  const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) c.status = 'expirada';
+    for (const c of b.corridas) if (c.status === 'aberta' && c.aviso_geral === false && !exclusiva(c)) { c.aviso_geral = true; c.avisados += avisar(b, c, false); }
+    return b; };
   const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(mem)); } catch { /* idem */ } };
   let papel = 'restaurante';
   const ID = { restaurante: 'r1', entregador: 'e1', admin: 'a1' };
@@ -54,9 +60,10 @@ function criarDemo() {
       if (!(a.p_valor >= 100 && a.p_valor <= 50000)) falha('O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.');
       const livre = eu.saldo - reservado(b, eu.id);
       if (livre - b.comissao < -200) falha('Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.');
-      const avisados = b.perfis.filter(p => p.tipo === 'entregador' && p.aprovado && p.avisos && p.municipio && mun(p.municipio, p.uf) === mun(a.p_municipio, a.p_uf)).length;
+      const fav = a.p_favoritos && b.perfis.some(p => p.aprovado && ehFav(b, eu.id, p.id));
+      const avisados = avisar(b, { restaurante_id: eu.id, municipio: a.p_municipio, uf: a.p_uf }, fav);
       b.n++;
-      b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, forma: a.p_forma, pago: false, criada: atras(0), entregue: null });
+      b.corridas.unshift({ id: 'c' + b.n, codigo: b.n, restaurante_id: eu.id, entregador_id: null, status: 'aberta', destino: a.p_destino, bairro: a.p_bairro, municipio: a.p_municipio, uf: a.p_uf, avisados, libera_em: atras(fav ? -5 : 0), ...(fav ? { aviso_geral: false } : {}), cliente: a.p_cliente, telefone: a.p_telefone, obs: a.p_obs, valor: a.p_valor, comissao: b.comissao, forma: a.p_forma, pago: false, criada: atras(0), entregue: null });
       return avisados;
     },
     cancelar_corrida(b, a) {
@@ -70,6 +77,21 @@ function criarDemo() {
       if (!aberta) mexer(b, c, 1);
     },
     marcar_pago: (b, a) => troca(b, a.p_id, ['entregue'], { pago: true }, 'Só dá para pagar corrida entregue.', 'restaurante_id'),
+    abrir_corrida(b, a) {
+      const c = b.corridas.find(c => c.id === a.p_id && c.restaurante_id === ID.restaurante && exclusiva(c));
+      if (!c) falha('Essa corrida já está aberta para todos.');
+      c.libera_em = atras(0);
+    },
+    favoritar(b, a) {
+      b.favoritos = b.favoritos.filter(f => !(f.r === ID.restaurante && f.e === a.p_id));
+      if (a.p_favorito) b.favoritos.push({ r: ID.restaurante, e: a.p_id });
+    },
+    favoritar_telefone(b, a) {
+      const e = b.perfis.find(p => p.tipo === 'entregador' && p.aprovado && tel(a.p_telefone).length >= 10 && tel(p.telefone) === tel(a.p_telefone));
+      if (!e) falha('Nenhum entregador liberado com esse número. Peça para ele se cadastrar.');
+      if (!ehFav(b, ID.restaurante, e.id)) b.favoritos.push({ r: ID.restaurante, e: e.id });
+      return e.nome;
+    },
     avaliar_corrida(b, a) {
       if (!(a.p_nota >= 1 && a.p_nota <= 5)) falha('Escolha de 1 a 5 estrelas.');
       const c = troca(b, a.p_id, ['entregue'], {}, 'Só dá para avaliar corrida entregue da sua empresa.', 'restaurante_id');
@@ -80,6 +102,8 @@ function criarDemo() {
     aceitar_corrida(b, a) {
       if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro ainda não está liberado.');
       if (b.corridas.filter(c => c.entregador_id === ID.entregador && ['aceita', 'coletada'].includes(c.status)).length >= 3) falha('Você já tem 3 corridas em andamento.');
+      const alvo = b.corridas.find(c => c.id === a.p_id);
+      if (alvo && exclusiva(alvo) && !ehFav(b, alvo.restaurante_id, ID.entregador)) falha('Essa corrida não está mais disponível.');
       mexer(b, troca(b, a.p_id, ['aberta'], { status: 'aceita', entregador_id: ID.entregador, aceita_em: atras(0) }, 'Essa corrida não está mais disponível.'), -1);
     },
     desistir_corrida: (b, a) => mexer(b, troca(b, a.p_id, ['aceita'], { status: 'aberta', entregador_id: null }, 'Você não pode mais desistir dessa corrida.', 'entregador_id'), 1),
@@ -107,13 +131,14 @@ function criarDemo() {
       const b = abrirBase(), eu = b.perfis.find(p => p.id === ID[papel]), dia = diaDe, hoje = dia(Date.now());
       const soma = (l, k) => l.reduce((s, c) => s + c[k], 0);
       const r = { eu, comissao: b.comissao };
-      r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && (c.status === 'aberta' || (['aceita', 'coletada', 'entregue'].includes(c.status) && dia(c.criada) === hoje)))).map(c => {
+      r.corridas = b.corridas.filter(c => papel === 'admin' || c.restaurante_id === eu.id || c.entregador_id === eu.id || (papel === 'entregador' && eu.aprovado && ((c.status === 'aberta' && (!exclusiva(c) || ehFav(b, c.restaurante_id, eu.id))) || (['aceita', 'coletada', 'entregue'].includes(c.status) && dia(c.criada) === hoje)))).map(c => {
         const ve = papel !== 'entregador' || c.entregador_id === eu.id;
-        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
+        return { ...c, ...(ve ? {} : { destino: null, cliente: null, telefone: null, obs: null }), restaurante: b.perfis.find(p => p.id === c.restaurante_id), minha: ve, exclusiva: exclusiva(c), nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
       });
       const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
       if (papel === 'restaurante') {
         r.reservado = reservado(b, eu.id);
+        r.favoritos = b.perfis.filter(p => ehFav(b, eu.id, p.id));
         r.resumo = Object.fromEntries([['hoje', 1], ['d7', 7], ['d30', 30], ['tudo', 0]].map(([k, n]) => {
           const t = new Date(); t.setDate(t.getDate() - n + 1);
           const l = b.corridas.filter(c => c.restaurante_id === eu.id && (!n || dia(c.criada) >= dia(t))), de = (...x) => l.filter(c => x.includes(c.status));

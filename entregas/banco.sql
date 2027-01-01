@@ -28,6 +28,8 @@ create table public.corridas (
   entregador_id uuid references public.perfis(id),
   destino text not null, bairro text not null,
   municipio text not null, uf text not null,
+  libera_em timestamptz not null default now(), -- até esse horário, só os favoritos da empresa veem
+  aviso_geral boolean not null default true,    -- falso enquanto falta avisar os demais
   avisados integer not null default 0, -- quantos entregadores receberam o aviso
   cliente text not null, telefone text not null default '', obs text not null default '',
   valor integer not null check (valor between 100 and 50000),
@@ -44,6 +46,11 @@ create table public.corridas (
 create index on public.corridas (status, criada);
 create index on public.corridas (restaurante_id, criada desc);
 create index on public.corridas (entregador_id, criada desc);
+create table public.favoritos (
+  restaurante_id uuid not null references public.perfis(id) on delete cascade,
+  entregador_id uuid not null references public.perfis(id) on delete cascade,
+  primary key (restaurante_id, entregador_id)
+);
 create table public.creditos (
   id bigint generated always as identity primary key,
   restaurante_id uuid not null references public.perfis(id),
@@ -59,9 +66,10 @@ insert into public.ajustes default values;
 
 alter table public.perfis   enable row level security;
 alter table public.corridas enable row level security;
+alter table public.favoritos enable row level security;
 alter table public.creditos enable row level security;
 alter table public.ajustes  enable row level security;
-revoke all on public.perfis, public.corridas, public.creditos, public.ajustes from anon, authenticated;
+revoke all on public.perfis, public.corridas, public.favoritos, public.creditos, public.ajustes from anon, authenticated;
 
 -- Compara municípios sem diferenciar acento, maiúscula ou espaço sobrando.
 create function public.levai_mun(p_municipio text, p_uf text) returns text
@@ -100,9 +108,15 @@ begin
   return p;
 end $$;
 
--- Avisa por e-mail os entregadores liberados do município da entrega.
+-- Só os dígitos do telefone, sem zero inicial e sem o 55 do Brasil.
+create function public.levai_tel(p text) returns text
+language sql immutable set search_path = '' as $$
+  select ltrim(regexp_replace(ltrim(regexp_replace(coalesce(p,''), '\D', '', 'g'), '0'), '^55(?=0?\d{10,11}$)', ''), '0') $$;
+
+-- Avisa por e-mail: p_favoritos = true, só os favoritos da empresa; false, os demais entregadores
+-- liberados do município da entrega.
 -- O texto não leva nome, telefone nem endereço do cliente. Falha de envio nunca impede a corrida.
-create function public.levai_avisar(p_corrida uuid) returns integer
+create function public.levai_avisar(p_corrida uuid, p_favoritos boolean) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare c record; a public.ajustes; chave text; e record; n integer := 0;
 begin
@@ -112,9 +126,12 @@ begin
   select x.*, p.nome as empresa into c from public.corridas x
     join public.perfis p on p.id = x.restaurante_id where x.id = p_corrida;
   for e in select p.nome, u.email from public.perfis p join auth.users u on u.id = p.id
+      left join public.favoritos f on f.entregador_id = p.id and f.restaurante_id = c.restaurante_id
     where p.tipo = 'entregador' and p.aprovado and p.avisos and p.municipio <> '' and p.uf <> ''
       and u.email_confirmed_at is not null
-      and public.levai_mun(p.municipio, p.uf) = public.levai_mun(c.municipio, c.uf)
+      and case when p_favoritos then f.entregador_id is not null
+        else public.levai_mun(p.municipio, p.uf) = public.levai_mun(c.municipio, c.uf)
+          and (f.entregador_id is null or c.libera_em <= c.criada) end -- favorito já avisado não recebe de novo
     order by p.criado limit 100
   loop
     perform net.http_post(
@@ -136,6 +153,18 @@ exception when others then
   return 0;
 end $$;
 
+-- Passados os 5 minutos dos favoritos, a corrida já aparece para todos; aqui saem os avisos aos demais.
+create function public.levai_abrir() returns void
+language plpgsql security definer set search_path = '' as $$
+declare i uuid;
+begin
+  for i in select id from public.corridas where status = 'aberta' and not aviso_geral and libera_em <= now()
+    for update skip locked
+  loop
+    update public.corridas set aviso_geral = true, avisados = avisados + public.levai_avisar(i, false) where id = i;
+  end loop;
+end $$;
+
 -- A lista zera à meia-noite (horário de Brasília): corrida que ninguém aceitou no dia expira, sem taxa.
 create function public.levai_expirar() returns void
 language sql security definer set search_path = '' as $$
@@ -146,9 +175,10 @@ language sql security definer set search_path = '' as $$
 
 -- ---------- Restaurante ----------
 create function public.criar_corrida(p_destino text, p_bairro text, p_cliente text,
-  p_telefone text, p_valor integer, p_obs text, p_forma text, p_municipio text, p_uf text) returns integer
+  p_telefone text, p_valor integer, p_obs text, p_forma text, p_municipio text, p_uf text,
+  p_favoritos boolean default false) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare eu public.perfis; c integer; reservado integer; nova uuid; n integer;
+declare eu public.perfis; c integer; reservado integer; nova uuid; n integer; fav boolean;
 begin
   eu := public.levai_eu('restaurante');
   select * into eu from public.perfis where id = eu.id for update;
@@ -165,11 +195,13 @@ begin
     where restaurante_id = eu.id and status = 'aberta';
   if eu.saldo - reservado - c < -200 then
     raise exception 'Você chegou ao limite de R$ 2,00 em taxas em aberto. Acerte para chamar entregador.'; end if;
-  insert into public.corridas (restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
-  values (eu.id, left(trim(p_destino),200), left(trim(p_bairro),80), left(trim(p_cliente),80),
+  fav := coalesce(p_favoritos, false) and exists (select 1 from public.favoritos f
+    join public.perfis p on p.id = f.entregador_id where f.restaurante_id = eu.id and p.aprovado);
+  insert into public.corridas (libera_em, aviso_geral, restaurante_id, destino, bairro, cliente, telefone, valor, comissao, obs, forma, municipio, uf)
+  values (now() + case when fav then interval '5 minutes' else interval '0' end, not fav, eu.id, left(trim(p_destino),200), left(trim(p_bairro),80), left(trim(p_cliente),80),
     left(coalesce(p_telefone,''),20), p_valor, c, left(coalesce(p_obs,''),300), p_forma,
     left(trim(p_municipio),80), public.levai_uf(p_uf)) returning id into nova;
-  n := public.levai_avisar(nova);
+  n := public.levai_avisar(nova, fav);
   update public.corridas set avisados = n where id = nova;
   return n;
 end $$;
@@ -192,6 +224,43 @@ begin
   update public.corridas set pago = true
     where id = p_id and restaurante_id = eu.id and status = 'entregue' and forma = 'empresa';
   if not found then raise exception 'Só dá para marcar corrida entregue com frete pago pela empresa.'; end if;
+end $$;
+
+-- Libera na hora para todos uma corrida que ainda está só com os favoritos.
+create function public.abrir_corrida(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+begin
+  update public.corridas set libera_em = greatest(now(), criada + interval '1 microsecond')
+    where id = p_id and restaurante_id = eu.id and status = 'aberta' and libera_em > now();
+  if not found then raise exception 'Essa corrida já está aberta para todos.'; end if;
+  perform public.levai_abrir();
+end $$;
+
+-- Favorita quem já aceitou corrida da empresa, ou remove um favorito.
+create function public.favoritar(p_id uuid, p_favorito boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+begin
+  if not coalesce(p_favorito, false) then
+    delete from public.favoritos where restaurante_id = eu.id and entregador_id = p_id; return;
+  end if;
+  if not exists (select 1 from public.corridas where restaurante_id = eu.id and entregador_id = p_id)
+    then raise exception 'Esse entregador ainda não atendeu sua empresa.'; end if;
+  insert into public.favoritos values (eu.id, p_id) on conflict do nothing;
+end $$;
+
+-- Favorita um motoboy que a empresa já conhece, pelo número de WhatsApp do cadastro dele.
+create function public.favoritar_telefone(p_telefone text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante'); e public.perfis;
+begin
+  select * into e from public.perfis where tipo = 'entregador' and aprovado
+    and length(public.levai_tel(p_telefone)) between 10 and 11
+    and public.levai_tel(telefone) = public.levai_tel(p_telefone) order by criado limit 1;
+  if e.id is null then raise exception 'Nenhum entregador liberado com esse número. Peça para ele se cadastrar.'; end if;
+  insert into public.favoritos values (eu.id, e.id) on conflict do nothing;
+  return e.nome;
 end $$;
 
 -- Uma nota por corrida entregue, dada só pela empresa que pediu. Pode ser corrigida depois.
@@ -220,7 +289,8 @@ begin
   if (select count(*) from public.corridas where entregador_id = eu.id and status in ('aceita','coletada')) >= 3
     then raise exception 'Você já tem 3 corridas em andamento.'; end if;
   update public.corridas set status = 'aceita', entregador_id = eu.id, aceita = now()
-    where id = p_id and status = 'aberta' returning * into c;
+    where id = p_id and status = 'aberta' and (libera_em <= now() or exists (select 1 from public.favoritos f
+      where f.restaurante_id = corridas.restaurante_id and f.entregador_id = eu.id)) returning * into c;
   if c.id is null then raise exception 'Essa corrida não está mais disponível.'; end if;
   update public.perfis set saldo = saldo - c.comissao where id = c.restaurante_id;
 end $$;
@@ -316,30 +386,35 @@ language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu(null); r jsonb; hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   perform public.levai_expirar();
+  perform public.levai_abrir();
   r := jsonb_build_object('eu', to_jsonb(eu), 'comissao', (select comissao from public.ajustes));
   r := r || jsonb_build_object('corridas', coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', c.id, 'codigo', c.codigo, 'status', c.status, 'valor', c.valor, 'comissao', c.comissao, 'forma', c.forma,
       'bairro', c.bairro, 'municipio', c.municipio, 'uf', c.uf,
-      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'aceita_em', c.aceita, 'coletada_em', c.coletada,
+      'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago, 'criada', c.criada, 'libera_em', c.libera_em, 'exclusiva', c.status = 'aberta' and c.libera_em > now(), 'aceita_em', c.aceita, 'coletada_em', c.coletada,
       'nota', case when eu.tipo <> 'entregador' then c.nota end, 'minha', c.ve, 'entregue', c.entregue,
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
       'telefone', case when c.ve then c.telefone end, 'obs', case when c.ve then c.obs end,
       'restaurante', jsonb_build_object('nome', p.nome, 'endereco', p.endereco, 'telefone', case when c.ve then p.telefone end),
-      'entregador', case when c.ve and e.id is not null then jsonb_build_object('nome', e.nome, 'telefone', e.telefone, 'pix', e.pix,
+      'entregador', case when c.ve and e.id is not null then jsonb_build_object('id', e.id, 'nome', e.nome, 'telefone', e.telefone, 'pix', e.pix,
         'nota_soma', e.nota_soma, 'nota_qtd', e.nota_qtd) end
     ) order by c.criada desc)
     from (select x.*, (eu.tipo = 'admin' or x.restaurante_id = eu.id or x.entregador_id is not distinct from eu.id) as ve
           from public.corridas x
           where eu.tipo = 'admin' or x.restaurante_id = eu.id or x.entregador_id = eu.id
              -- Entregador vê as abertas e, como indisponíveis, as que outros aceitaram hoje.
-             or (eu.tipo = 'entregador' and eu.aprovado and (x.status = 'aberta'
+             or (eu.tipo = 'entregador' and eu.aprovado and ((x.status = 'aberta' and (x.libera_em <= now() or exists (select 1 from public.favoritos f
+                 where f.restaurante_id = x.restaurante_id and f.entregador_id = eu.id)))
                or (x.status in ('aceita','coletada','entregue') and (x.criada at time zone 'America/Sao_Paulo')::date = hoje)))
           order by (x.status = 'aberta') desc, (x.status in ('aceita','coletada')) desc, x.criada desc limit 300) c
     join public.perfis p on p.id = c.restaurante_id
     left join public.perfis e on e.id = c.entregador_id), '[]'));
   if eu.tipo = 'restaurante' then
+    r := r || jsonb_build_object('favoritos', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', p.nome,
+      'telefone', p.telefone, 'aprovado', p.aprovado, 'nota_soma', p.nota_soma, 'nota_qtd', p.nota_qtd) order by p.nome)
+      from public.favoritos f join public.perfis p on p.id = f.entregador_id where f.restaurante_id = eu.id), '[]'));
     -- Contagem do painel da empresa: só corridas dela, por período de publicação.
     r := r || jsonb_build_object('resumo', (select jsonb_object_agg(k.nome, (
       select jsonb_build_object('total', count(*),
@@ -381,17 +456,23 @@ begin
 end $$;
 
 -- Só quem está logado chama as funções do site; as internas ficam fechadas.
-revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), public.levai_avisar(uuid), public.levai_expirar(),
+revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), public.levai_avisar(uuid, boolean), public.levai_expirar(),
+  public.levai_abrir(), public.levai_tel(text),
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','avaliar_corrida','aceitar_corrida','desistir_corrida',
+    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- A cada minuto, avisa os demais entregadores das corridas que passaram dos 5 minutos,
+-- mesmo que ninguém esteja com o site aberto.
+create extension if not exists pg_cron;
+select cron.schedule('levai-abrir', '* * * * *', 'select public.levai_abrir()');
 
 -- ============================================================
 -- PARA VIRAR ADMIN: cadastre-se no site como restaurante e depois rode,
