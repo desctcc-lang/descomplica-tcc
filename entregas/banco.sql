@@ -289,26 +289,26 @@ begin
   return n;
 end $$;
 
--- A taxa só volta se a empresa cancelar em até 2 minutos do aceite. Depois disso ela fica com o site,
--- para evitar aceite, combinação por fora e cancelamento.
+-- Depois do aceite, a empresa só cancela se o motoboy não buscar o pedido em 15 minutos, e a taxa fica com o site
+-- para não virar ponte de graça. Depois da coleta, não cancela mais.
 create function public.cancelar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
-declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas; devolve boolean;
+declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas;
 begin
-  select * into c from public.corridas
-    where id = p_id and restaurante_id = eu.id and status in ('aberta','aceita') for update;
-  if c.id is null then raise exception 'Essa corrida não pode mais ser cancelada.'; end if;
-  devolve := c.taxa_paga and c.status = 'aceita' and c.aceita > now() - interval '2 minutes';
-  update public.corridas set status = 'cancelada', taxa_paga = c.taxa_paga and not devolve,
-    cobrada = case when c.taxa_paga and not devolve then now() end where id = c.id;
-  if devolve then update public.perfis set saldo = saldo + c.comissao where id = c.restaurante_id; end if;
-  if c.gratuita and (devolve or not c.taxa_paga) then update public.perfis set gratis = gratis + 1 where id = eu.id; end if;
+  select * into c from public.corridas where id = p_id and restaurante_id = eu.id for update;
+  if c.status = 'coletada' then raise exception 'O pedido já saiu para entrega e não pode ser cancelado.'; end if;
+  if c.id is null or c.status not in ('aberta','aceita') then raise exception 'Essa corrida não pode mais ser cancelada.'; end if;
+  if c.status = 'aceita' and c.aceita > now() - interval '15 minutes' then
+    raise exception 'Depois do aceite, só é possível cancelar se o motoboy não buscar o pedido em 15 minutos.';
+  end if;
+  update public.corridas set status = 'cancelada', cobrada = case when c.taxa_paga then now() end where id = c.id;
+  if c.gratuita and not c.taxa_paga then update public.perfis set gratis = gratis + 1 where id = eu.id; end if;
   if c.entregador_id is not null then
     perform public.levai_push(array[c.entregador_id], format('Corrida %s cancelada', c.codigo), format('%s cancelou. Não vá até a coleta.', eu.nome));
   end if;
 end $$;
 
--- Passados 10 minutos do aceite sem coleta, a empresa troca o motoboy. A corrida volta para a lista
+-- Passados 15 minutos do aceite sem coleta, a empresa troca o motoboy. A corrida volta para a lista
 -- e a taxa já descontada vale para o próximo.
 create function public.trocar_entregador(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -316,12 +316,12 @@ declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas;
 begin
   select * into c from public.corridas where id = p_id and restaurante_id = eu.id and status = 'aceita' for update;
   if c.id is null then raise exception 'Essa corrida mudou de situação.'; end if;
-  if c.aceita > now() - interval '10 minutes' then raise exception 'O motoboy ainda está no prazo de 10 minutos.'; end if;
+  if c.aceita > now() - interval '15 minutes' then raise exception 'O motoboy ainda está no prazo de 15 minutos.'; end if;
   if c.pago then raise exception 'O frete já foi pago. Combine a devolução antes de trocar.'; end if;
   update public.corridas set status = 'aberta', entregador_id = null, aceita = null, evitar = c.entregador_id,
     libera_em = now(), aviso_geral = true where id = c.id;
   update public.corridas set avisados = public.levai_avisar(c.id, null) where id = c.id;
-  perform public.levai_push(array[c.entregador_id], format('Corrida %s passada adiante', c.codigo), 'O prazo de 10 minutos para buscar terminou.');
+  perform public.levai_push(array[c.entregador_id], format('Corrida %s passada adiante', c.codigo), 'O prazo de 15 minutos para buscar terminou.');
 end $$;
 
 -- O frete é pago direto ao motoboy, em geral na retirada. Aqui a empresa só registra.
@@ -425,7 +425,7 @@ begin
   update public.corridas set status = 'aceita', entregador_id = eu.id, aceita = now(), taxa_paga = true where id = c.id;
   if not c.taxa_paga then update public.perfis set saldo = saldo - c.comissao where id = c.restaurante_id; end if;
   perform public.levai_push(array[c.restaurante_id], format('%s aceitou o pedido %s', eu.nome, c.codigo),
-    format('Chega até %s para buscar.', to_char((now() + interval '10 minutes') at time zone 'America/Sao_Paulo', 'HH24:MI')));
+    format('Chega até %s para buscar.', to_char((now() + interval '15 minutes') at time zone 'America/Sao_Paulo', 'HH24:MI')));
 end $$;
 
 create function public.desistir_corrida(p_id uuid) returns void
@@ -670,7 +670,7 @@ begin
       'avisados', case when eu.tipo <> 'entregador' then c.avisados end, 'pago', c.pago,
       'taxa_cobrada', c.cobrada is not null, 'taxa_paga', c.taxa_paga, 'gratuita', c.gratuita,
       'rastreio', case when eu.tipo = 'restaurante' then c.rastreio end,
-      'atrasada', c.status = 'aceita' and c.aceita < now() - interval '10 minutes',
+      'atrasada', c.status = 'aceita' and c.aceita < now() - interval '15 minutes',
       -- Quantas outras entregas o motoboy está levando junto.
       'outras', case when eu.tipo <> 'entregador' and c.status in ('aceita','coletada') then (select count(*) from public.corridas o
         where o.entregador_id = c.entregador_id and o.id <> c.id and o.status in ('aceita','coletada')) else 0 end,

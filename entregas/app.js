@@ -44,16 +44,17 @@ const media = p => p.nota_qtd ? `★ ${(p.nota_soma / p.nota_qtd).toLocaleString
 const estrelas = c => `<div class="estrelas"><p>${c.nota ? `Sua nota para ${esc(c.entregador.nome)}: ${c.nota} de 5` : `Como foi a entrega de ${esc(c.entregador.nome)}?`}</p><div>${[1, 2, 3, 4, 5].map(n => `<button data-acao="avaliar" data-id="${esc(c.id)}" data-nota="${n}" aria-label="Dar ${n} ${n === 1 ? 'estrela' : 'estrelas'}"${n <= c.nota ? ' class="cheia"' : ''}>${n <= c.nota ? '★' : '☆'}</button>`).join('')}</div>${c.nota && c.nota < 5 ? `<p>O que faltou?</p><div class="motivos">${MOTIVOS.map(m => `<button data-acao="motivo" data-id="${esc(c.id)}" data-motivo="${m}" aria-pressed="${c.motivos.includes(m)}">${m}</button>`).join('')}</div>` : ''}</div>`;
 const favorito = e => d.favoritos?.some(f => f.id === e.id);
 const soHora = x => new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-// Prazo de 10 minutos para buscar e quantas entregas o motoboy leva junto.
-const prazo = c => c.status !== 'aceita' ? '' : c.atrasada ? 'Passou do prazo de 10 minutos para buscar' : `Busca até ${soHora(+new Date(c.aceita_em) + 600000)}`;
+// Prazo de 15 minutos para buscar (o mesmo de banco.sql), único momento em que a empresa pode cancelar depois do aceite, e quantas entregas o motoboy leva junto.
+const PRAZO = 15 * 60000;
+const prazo = c => c.status !== 'aceita' ? '' : c.atrasada ? 'Passou do prazo de 15 minutos para buscar' : `Busca até ${soHora(+new Date(c.aceita_em) + PRAZO)}`;
 const outras = c => c.outras ? `Está com mais ${c.outras} ${c.outras === 1 ? 'entrega' : 'entregas'} ao mesmo tempo` : '';
 const podePagar = c => c.forma === 'empresa' && ['aceita', 'coletada', 'entregue'].includes(c.status) && !c.pago;
 const ESTADO = { aberta: ['relogio', 'Aguardando motoboy'], aceita: ['moto', 'Indo buscar'], coletada: ['sacola', 'Em entrega'], entregue: ['certo', 'Entregue'], cancelada: ['xis', 'Cancelado'], expirada: ['xis', 'Expirou sem motoboy'] };
 const pilula = c => c.atrasada ? `<span class="pilula s-atraso">${ic('relogio')}Atrasado</span>` : `<span class="pilula s-${c.status}">${ic(ESTADO[c.status][0])}${ESTADO[c.status][1]}</span>`;
 const trilha = c => { const n = ['aberta', 'aceita', 'coletada', 'entregue'].indexOf(c.status); return `<div class="trilha" aria-hidden="true">${['aberta', 'aceita', 'coletada', 'entregue'].map((k, i) => `<i class="${i <= n ? 'ok' : ''}${i === n ? ' agora' : ''}">${ic(ESTADO[k][0])}</i>`).join('')}</div>`; };
-// Contagem dos 10 minutos para buscar, atualizada a cada segundo.
+// Contagem dos 15 minutos para buscar, atualizada a cada segundo.
 const restante = fim => { const s = Math.max(0, Math.ceil((fim - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const contagemBusca = c => { const fim = +new Date(c.aceita_em) + 600000; return `<b class="conta" data-fim="${fim}">${restante(fim)}</b>`; };
+const contagemBusca = c => { const fim = +new Date(c.aceita_em) + PRAZO; return `<b class="conta" data-fim="${fim}">${restante(fim)}</b>`; };
 setInterval(() => { for (const x of document.querySelectorAll('[data-fim]')) x.textContent = restante(+x.dataset.fim); }, 1000);
 const lugar = c => c.destino || c.bairro ? esc([c.destino, c.bairro, c.cliente].filter(Boolean).join(', ')) : c.cliente ? esc(c.cliente) : 'Destino informado na retirada';
 
@@ -68,7 +69,7 @@ const maisEmpresa = c => {
   const e = c.entregador, travado = e && d.bloqueados.some(b => b.id === e.id);
   return menuMais((c.atrasada && podePagar(c) ? bt('marcar_pago', c.id, 'Já paguei o frete') : '') +
     (e ? `<button data-acao="favoritar" data-id="${esc(e.id)}" data-fav="${favorito(e) ? '' : 1}">${favorito(e) ? 'Remover dos favoritos' : 'Favoritar motoboy'}</button><button data-acao="bloquear_motoboy" data-id="${esc(e.id)}" data-nome="${esc(e.nome)}" data-sim="${travado ? '' : 1}">${travado ? 'Desbloquear motoboy' : 'Bloquear motoboy'}</button>` : '') +
-    (['aberta', 'aceita'].includes(c.status) ? `<button class="perigo" data-acao="cancelar_corrida" data-id="${esc(c.id)}">Cancelar corrida</button>` : ''));
+    (c.status === 'aberta' || c.atrasada ? `<button class="perigo" data-acao="cancelar_corrida" data-id="${esc(c.id)}">Cancelar corrida</button>` : c.status === 'aceita' ? `<p class="nota">Cancelar: só se o motoboy não buscar até ${soHora(+new Date(c.aceita_em) + PRAZO)}</p>` : c.status === 'coletada' ? '<p class="nota">O pedido já saiu para entrega e não pode ser cancelado</p>' : ''));
 };
 const rota = (c, oculto) => `<ul class="rota"><li><b>${esc(c.restaurante.nome)}</b><small>${esc(c.restaurante.endereco)}</small></li><li><b>${esc([c.bairro, `${c.municipio}/${c.uf}`].filter(Boolean).join(', '))}</b><small>${oculto ? c.bairro ? 'Endereço completo depois de aceitar' : 'Destino informado na retirada' : c.destino || c.cliente ? esc([c.destino, c.cliente].filter(Boolean).join(', ')) : 'Destino informado na retirada'}</small></li></ul>`;
 
@@ -102,7 +103,7 @@ function modoCorrida() {
   $('eFoco').innerHTML = (l.length > 1 ? `<div class="segmento" role="group" aria-label="Suas corridas">${l.map(x => `<button data-foco="${esc(x.id)}" aria-pressed="${x === c}">Corrida ${x.codigo}</button>`).join('')}</div>` : '') +
     `<article class="foco"><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}</small>${busca && !c.pago ? menuMais(bt('desistir_corrida', c.id, 'Desistir da corrida')) : ''}</div>${trilha(c)}
     <p class="sub">${busca ? 'Busque o pedido em' : 'Entregue em'}</p><h1>${busca ? esc(r.nome) : esc(c.cliente) || 'Destino combinado na retirada'}</h1><p class="onde">${esc(onde) || 'Confirme o endereço com a empresa'}</p>
-    ${busca ? c.atrasada ? '<p class="alerta">Passou do prazo de 10 minutos. A empresa pode chamar outro motoboy.</p>' : `<p class="tempoBusca grande">${contagemBusca(c)}<small>para buscar</small></p>` : ''}
+    ${busca ? c.atrasada ? '<p class="alerta">Passou do prazo de 15 minutos. A empresa já pode cancelar ou chamar outro motoboy.</p>' : `<p class="tempoBusca grande">${contagemBusca(c)}<small>para buscar</small></p>` : ''}
     ${busca ? atalhos(atalho(mapa(r.endereco), 'mapa', 'Mapa'), atalho(zap(r.telefone), 'conversa', 'WhatsApp'), atalho(fone(r.telefone), 'fone', 'Ligar'))
       : atalhos(c.destino ? atalho(mapa(`${onde}, ${c.municipio} ${c.uf}`), 'mapa', 'Mapa') : '', atalho(zap(c.telefone || r.telefone), 'conversa', c.telefone ? 'Cliente' : 'Empresa'), atalho(fone(c.telefone || r.telefone), 'fone', c.telefone ? 'Ligar' : 'Ligar para empresa'))}
     <div class="entrega"><span>${c.pago ? 'Frete já pago pela empresa' : c.forma === 'empresa' ? 'A empresa paga na retirada' : 'Receba do cliente na entrega'}</span><b class="preco">${preco(c)}</b></div>${c.obs ? `<p class="alerta">${esc(c.obs)}</p>` : ''}
@@ -117,7 +118,7 @@ function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
   $('valor').required = $('forma').value === 'cliente';
   $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy quando ele buscar o pedido.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
-    (d.eu.gratis && d.comissao ? ` Corrida sem taxa: você ainda tem ${d.eu.gratis} grátis.` : ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se você cancelar em até 2 minutos do aceite ou se o motoboy desistir. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`);
+    (d.eu.gratis && d.comissao ? ` Corrida sem taxa: você ainda tem ${d.eu.gratis} grátis.` : ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se o motoboy desistir. Depois do aceite, você só pode cancelar se ele não buscar o pedido em 15 minutos. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`);
 }
 
 // ---------- Painel de pedidos da empresa ----------
@@ -312,7 +313,7 @@ document.addEventListener('click', e => {
 const AJUDA = {
   caixa: () => ({ titulo: 'Caixa grátis para sempre', texto: 'Você pode controlar as entradas e saídas da sua empresa sem pagar nada, mesmo sem chamar motoboy. Os fretes que você pagar entram sozinhos. Só a sua empresa vê estes valores no site.' }),
   credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite.${d.eu.gratis ? ` Você tem ${d.eu.gratis} corridas grátis, que são usadas antes do crédito.` : ''} Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site. Para pôr crédito, toque em Recarregar.` }),
-  rapido: () => ({ titulo: 'Chamada em um toque', texto: 'O motoboy vai ao seu endereço cadastrado e tem 10 minutos para buscar. Destino e frete você informa na retirada. Se ele atrasar, você chama outro sem nova taxa.' }),
+  rapido: () => ({ titulo: 'Chamada em um toque', texto: 'O motoboy vai ao seu endereço cadastrado e tem 15 minutos para buscar. Destino e frete você informa na retirada. Se ele atrasar, você chama outro sem nova taxa.' }),
   favoritos: () => ({ titulo: 'Como funcionam os favoritos', texto: 'Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais. O motoboy precisa ter cadastro liberado. Você também pode favoritar pelo menu de três pontos do pedido.' }),
 };
 
@@ -506,10 +507,10 @@ document.querySelector('main').addEventListener('click', async e => {
     const sim = !!b.dataset.sim, nome = b.dataset.nome;
     return abrir({ titulo: sim ? `Bloquear ${nome}?` : `Desbloquear ${nome}?`, texto: sim ? 'Ele deixa de ver e aceitar suas próximas corridas e não recebe aviso do bloqueio. Uma corrida em andamento continua.' : 'Ele volta a ver suas corridas.', sim: sim ? 'Bloquear' : 'Desbloquear', fazer: () => agir(acao, { p_id: id, p_bloquear: sim }, sim ? 'Motoboy bloqueado' : 'Motoboy desbloqueado') });
   }
-  if (acao === 'trocar_entregador') return confirma('Chamar outro motoboy?', `${c.entregador.nome} passou dos 10 minutos. A corrida volta para a lista sem nova taxa, e ele não a vê mais.`, 'Chamar outro', OK[acao]);
+  if (acao === 'trocar_entregador') return confirma('Chamar outro motoboy?', `${c.entregador.nome} passou dos 15 minutos. A corrida volta para a lista sem nova taxa, e ele não a vê mais.`, 'Chamar outro', OK[acao]);
   if (acao === 'marcar_pago' && !c.valor) return abrir({ titulo: 'Quanto você pagou?', texto: `Frete pago direto a ${c.entregador.nome}.`, campos: [{ id: 'valor', nome: 'Valor em reais', valor: '', num: 1 }], sim: 'Registrar', fazer: v => agir(acao, { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite o valor como 8,00.') }, OK[acao]) });
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
-  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} já aceitou. ${Date.now() - new Date(c.aceita_em) < 120000 ? c.gratuita ? 'Se cancelar em até 2 minutos do aceite, a corrida grátis volta para você.' : 'Se cancelar em até 2 minutos do aceite, a taxa volta para o seu crédito.' : c.gratuita ? 'Passaram 2 minutos do aceite, então esta corrida grátis não volta.' : `Passaram 2 minutos do aceite, então a taxa de ${R$(c.comissao)} não volta.`} Se o motoboy não puder ir, peça para ele tocar em Desistir: a corrida volta para a lista sem custo.` : c.taxa_paga && c.gratuita ? 'Um motoboy já tinha aceitado, então esta corrida grátis não volta.' : c.taxa_paga ? `A taxa de ${R$(c.comissao)} já foi cobrada no primeiro aceite e não volta.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
+  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} não buscou o pedido em 15 minutos. ${c.gratuita ? 'Ao cancelar, esta corrida grátis não volta.' : c.comissao ? `Ao cancelar, a taxa de ${R$(c.comissao)} não volta.` : ''} Se ainda precisa da entrega, toque em Chamar outro motoboy, sem nova taxa.` : c.taxa_paga && c.gratuita ? 'Um motoboy já tinha aceitado, então esta corrida grátis não volta.' : c.taxa_paga ? `A taxa de ${R$(c.comissao)} já foi cobrada no primeiro aceite e não volta.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros motoboys.', 'Desistir', 'Corrida devolvida');
   if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : c.pago ? 'A empresa já registrou o pagamento do frete.' : `A empresa verá que ainda precisa pagar ${c.valor ? R$(c.valor) : 'o frete'} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', () => { festejar(); return 'Entrega concluída'; });

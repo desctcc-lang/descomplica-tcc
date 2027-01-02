@@ -3,7 +3,7 @@
 // O dia de trabalho vira às 5h, porque há entregas de madrugada.
 const diaDe = x => new Date(new Date(x) - 5 * 36e5).toLocaleDateString('sv');
 function criarDemo() {
-  const CHAVE = 'levai-demo-12', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-13', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
@@ -25,7 +25,7 @@ function criarDemo() {
     C('r1', null, 'expirada', 'Rua Bahia, 31', 'Centro', 'Otávio', 800, 1500, false);
     C('r1', null, 'cancelada', 'Rua Ceará, 12', 'Lapa', 'Nádia', 900, 60, false, 'Cliente desistiu');
     C('r1', 'e2', 'coletada', 'Rua do Sol, 410, ap. 32', 'Boa Vista', 'Helena', 1000, 24, false, 'Interfone 32');
-    C('r1', 'e2', 'aceita', 'Rua Piauí, 77', 'Centro', 'Bianca', 900, 14, false);
+    C('r1', 'e2', 'aceita', 'Rua Piauí, 77', 'Centro', 'Bianca', 900, 19, false);
     C('r2', null, 'aberta', 'Rua Sete, 219', 'Centro', 'Paulo', 750, 6, false, '', 'cliente');
     C('r1', null, 'aberta', 'Av. das Acácias, 1500', 'Jardim América', 'Lívia', 1100, 2, false, 'Levar troco para R$ 100');
     for (const c of corridas) if (c.status === 'entregue' && c.pago && c.codigo % 4) {
@@ -47,7 +47,7 @@ function criarDemo() {
   const avisar = (b, c, fav) => b.perfis.filter(p => p.tipo === 'entregador' && p.aprovado && p.avisos && p.id !== c.evitar && !bloqueado(b, c.restaurante_id, p.id) && p.municipio && (fav ? ehFav(b, c.restaurante_id, p.id) : mun(p.municipio, p.uf) === mun(c.municipio, c.uf) && !(c.aviso_geral !== undefined && ehFav(b, c.restaurante_id, p.id)))).length;
   const tel = t => String(t || '').replace(/\D/g, '').replace(/^0(?=[1-9])/, '').replace(/^55(?=0?\d{10,11}$)/, '').replace(/^0(?=[1-9])/, '');
   const calendario = x => new Date(x).toLocaleDateString('sv');
-  const vencida = c => c.status === 'aceita' && Date.now() - new Date(c.aceita_em) > 600000;
+  const vencida = c => c.status === 'aceita' && Date.now() - new Date(c.aceita_em) > 15 * 60000;
   // A lista zera às 5h: corrida que ninguém aceitou até lá expira, sem taxa.
   const abrirBase = () => { const b = ler(); for (const c of b.corridas) if (c.status === 'aberta' && diaDe(c.criada) < diaDe(Date.now())) { c.status = 'expirada'; devolver(b, c); if (c.taxa_paga) { c.taxa_paga = false; mexer(b, c, 1); } }
     for (const c of b.corridas) if (c.status === 'aberta' && c.aviso_geral === false && !exclusiva(c)) { c.aviso_geral = true; c.avisados += avisar(b, c, false); }
@@ -81,14 +81,15 @@ function criarDemo() {
       return avisados;
     },
     cancelar_corrida(b, a) {
-      const x = b.corridas.find(c => c.id === a.p_id), cedo = x?.status === 'aceita' && Date.now() - new Date(x.aceita_em) < 120000;
+      const x = b.corridas.find(c => c.id === a.p_id);
+      if (x?.status === 'aceita' && !vencida(x)) falha('Depois do aceite, só é possível cancelar se o motoboy não buscar o pedido em 15 minutos.');
+      if (x?.status === 'coletada') falha('O pedido já saiu para entrega e não pode ser cancelado.');
       const c = troca(b, a.p_id, ['aberta', 'aceita'], { status: 'cancelada' }, 'Essa corrida não pode mais ser cancelada.', 'restaurante_id');
-      if (cedo || !c.taxa_paga) devolver(b, c);
-      if (cedo) { c.taxa_paga = false; mexer(b, c, 1); } else if (c.taxa_paga) c.cobrada = atras(0);
+      if (c.taxa_paga) c.cobrada = atras(0); else devolver(b, c);
     },
     trocar_entregador(b, a) {
       const x = b.corridas.find(c => c.id === a.p_id);
-      if (x?.status === 'aceita' && !vencida(x)) falha('O motoboy ainda está no prazo de 10 minutos.');
+      if (x?.status === 'aceita' && !vencida(x)) falha('O motoboy ainda está no prazo de 15 minutos.');
       if (x?.pago) falha('O frete já foi pago. Combine a devolução antes de trocar.');
       const c = troca(b, a.p_id, ['aceita'], { status: 'aberta', evitar: x?.entregador_id, entregador_id: null, aceita_em: null, libera_em: atras(0), aviso_geral: true }, mudou, 'restaurante_id');
       c.avisados = avisar(b, c, false);
