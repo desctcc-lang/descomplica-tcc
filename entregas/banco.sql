@@ -290,6 +290,11 @@ begin
   select * into eu from public.perfis where id = eu.id for update;
   if eu.endereco = '' then raise exception 'Cadastre o endereço de coleta em Meus dados.'; end if;
   if coalesce(trim(p_municipio),'') = '' or coalesce(public.levai_uf(p_uf),'') = '' then raise exception 'Informe município e UF da entrega.'; end if;
+  -- Guarda sempre no formato (00) 00000-0000. O telefone do cliente continua opcional.
+  if coalesce(trim(p_telefone),'') <> '' then
+    p_telefone := regexp_replace(public.levai_tel(p_telefone), '^([1-9][1-9])(\d{5})(\d{4})$', '(\1) \2-\3');
+    if p_telefone !~ '^\(\d{2}\) \d{5}-\d{4}$' then raise exception 'Digite o telefone do cliente completo: (00) 00000-0000.'; end if;
+  end if;
   if p_valor is null and p_forma = 'cliente' then raise exception 'Informe o valor que o cliente vai pagar.'; end if;
   if p_valor not between 100 and 50000
     then raise exception 'O valor da corrida deve ficar entre R$ 1,00 e R$ 500,00.'; end if;

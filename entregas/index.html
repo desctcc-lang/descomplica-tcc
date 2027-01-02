@@ -148,7 +148,7 @@
       <label for="bairro">Bairro (opcional)</label><input id="bairro" maxlength="80">
       <div class="par mun"><div><label for="uf">Estado</label><select id="uf" class="uf" data-mun="municipio" required></select></div><div><label for="municipio">Município</label><select id="municipio" required disabled></select></div></div>
       <div class="par"><div><label for="nomeCliente">Cliente (opcional)</label><input id="nomeCliente" maxlength="80"></div>
-      <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
+      <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" inputmode="numeric" maxlength="24" placeholder="(00) 00000-0000"></div></div>
       <label for="valor">Valor do frete</label><input id="valor" inputmode="decimal" placeholder="8,00">
       <label for="forma">Quem paga o frete ao motoboy</label><select id="forma"><option value="empresa">Minha empresa, na retirada</option><option value="cliente">O cliente, na entrega</option></select>
       <div id="boxFav" hidden><label for="favPrimeiro">Quem chamar primeiro</label><select id="favPrimeiro"><option value="s">Meus favoritos, todos após 1 minuto</option><option value="n">Todos de uma vez</option></select></div>
@@ -190,6 +190,6 @@
 <script src="config.js?v=c72602d9bc"></script>
 <script src="dados.js?v=242971cf81"></script>
 <script src="municipios.js?v=80afa639e5"></script>
-<script src="app.js?v=91f9ff9f23"></script>
+<script src="app.js?v=ec08c6bba5"></script>
 </body>
 </html>

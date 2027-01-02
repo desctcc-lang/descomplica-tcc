@@ -7,6 +7,19 @@ const hora = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '
 // Número com DDD (10 ou 11 dígitos), com ou sem o 55 do Brasil.
 const numero = t => { const n = String(t || '').replace(/\D/g, '').replace(/^0(?=[1-9])/, '').replace(/^55(?=0?\d{10,11}$)/, '').replace(/^0(?=[1-9])/, ''); return /^\d{10,11}$/.test(n) ? '55' + n : ''; };
 const zap = (t, msg) => { const n = numero(t); return n && `https://wa.me/${n}${msg ? '?text=' + encodeURIComponent(msg) : ''}`; };
+// Telefone do cliente: monta (00) 00000-0000 enquanto a pessoa digita ou cola, e só aceita completo.
+const digitos = t => { const n = String(t).replace(/\D/g, '').replace(/^0+/, ''); return (n.length > 11 ? n.replace(/^550?/, '') : n).slice(0, 11); };
+const mascara = n => n.length < 3 ? n && `(${n}` : `(${n.slice(0, 2)}) ${n.slice(2, 7)}${n.length > 7 ? '-' + n.slice(7) : ''}`;
+const telCompleto = t => /^\([1-9][1-9]\) \d{5}-\d{4}$/.test(t);
+const TEL_CLIENTE = 'Digite o telefone do cliente completo: (00) 00000-0000.';
+$('telCliente').addEventListener('input', e => {
+  const c = e.target, antes = digitos(c.value.slice(0, c.selectionStart)).length, noFinal = c.selectionStart === c.value.length;
+  c.value = mascara(digitos(c.value)); c.setCustomValidity('');
+  if (noFinal) return;
+  let i = 0, n = 0; while (n < antes && i < c.value.length) if (/\d/.test(c.value[i++])) n++;
+  c.setSelectionRange(i, i);
+});
+$('telCliente').addEventListener('blur', e => e.target.setCustomValidity(e.target.value && !telCompleto(e.target.value) ? TEL_CLIENTE : ''));
 const TEL_RUIM = 'Informe o WhatsApp com DDD, como (21) 99999-9999.';
 const mapa = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e);
 const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -645,7 +658,7 @@ $('btnForm').onclick = () => $('shChamar').showModal();
 $('fCorrida').onsubmit = async e => {
   e.preventDefault(); const b = e.submitter || e.target.querySelector('.forte'), v = id => $(id).value.trim(), fav = !$('boxFav').hidden && v('favPrimeiro') === 's'; b.disabled = true;
   try {
-    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('nomeCliente'), p_telefone: v('telCliente'), p_valor: v('valor') ? exigir(centavos(v('valor')), 'Digite o valor como 8,00.') : null, p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, publicado(fav));
+    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('nomeCliente'), p_telefone: !v('telCliente') || telCompleto(v('telCliente')) ? v('telCliente') : exigir(NaN, TEL_CLIENTE), p_valor: v('valor') ? exigir(centavos(v('valor')), 'Digite o valor como 8,00.') : null, p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, publicado(fav));
     const manter = ['valor', 'forma', 'municipio', 'uf', 'favPrimeiro'].map(i => [i, $(i).value]); e.target.reset(); for (const [i, x] of manter) $(i).value = x; notaForma(); publicou();
   } catch (x) { erroChamada(x); } finally { b.disabled = false; }
 };
