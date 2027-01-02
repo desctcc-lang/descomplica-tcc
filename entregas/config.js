@@ -7,7 +7,7 @@
 // Não use o projeto Supabase do sistema de gestão da Descomplica TCC.
 // ============================================================
 window.CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://wlmlqgguqvhxxhvqycyb.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndsbWxxZ2d1cXZoeHhodnF5Y3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg4NTIwMjUsImV4cCI6MjExNDQyODAyNX0.XKZEtH7TJgL3gP201hhcNIDaf_fSORBxO0Ss2swvOnY',
   VAPID_PUBLICA: '', // liga as notificações no celular; passo a passo no final de banco.sql
 };

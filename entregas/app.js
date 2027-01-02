@@ -37,7 +37,7 @@ function flutuar(el, ms) {
 const toast = t => { $('toast').textContent = t; flutuar($('toast'), 4000); };
 const festejar = () => flutuar($('feito'), 1100);
 
-const avisos = n => n ? `Aviso enviado para ${n} ${n === 1 ? 'motoboy' : 'motoboys'}` : 'Nenhum motoboy recebeu aviso';
+const avisos = n => n ? `Aviso enviado para ${n} ${n === 1 ? 'motoboy' : 'motoboys'}` : 'Ela já aparece para os motoboys que estão com o site aberto';
 
 // Média de estrelas do entregador, com a quantidade de notas.
 const media = p => p.nota_qtd ? `★ ${(p.nota_soma / p.nota_qtd).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${p.nota_qtd} ${p.nota_qtd === 1 ? 'nota' : 'notas'})` : 'Sem notas';
