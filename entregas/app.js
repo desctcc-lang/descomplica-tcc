@@ -71,7 +71,15 @@ const maisEmpresa = c => {
     (e ? `<button data-acao="favoritar" data-id="${esc(e.id)}" data-fav="${favorito(e) ? '' : 1}">${favorito(e) ? 'Remover dos favoritos' : 'Favoritar motoboy'}</button><button data-acao="bloquear_motoboy" data-id="${esc(e.id)}" data-nome="${esc(e.nome)}" data-sim="${travado ? '' : 1}">${travado ? 'Desbloquear motoboy' : 'Bloquear motoboy'}</button>` : '') +
     (c.status === 'aberta' || c.atrasada ? `<button class="perigo" data-acao="cancelar_corrida" data-id="${esc(c.id)}">Cancelar corrida</button>` : c.status === 'aceita' ? `<p class="nota">Cancelar: só se o motoboy não buscar até ${soHora(+new Date(c.aceita_em) + PRAZO)}</p>` : c.status === 'coletada' ? '<p class="nota">O pedido já saiu para entrega e não pode ser cancelado</p>' : ''));
 };
-const rota = (c, oculto) => `<ul class="rota"><li><b>${esc(c.restaurante.nome)}</b><small>${esc(c.restaurante.endereco)}</small></li><li><b>${esc([c.bairro, `${c.municipio}/${c.uf}`].filter(Boolean).join(', '))}</b><small>${oculto ? c.bairro ? 'Endereço completo depois de aceitar' : 'Destino informado na retirada' : c.destino || c.cliente ? esc([c.destino, c.cliente].filter(Boolean).join(', ')) : 'Destino informado na retirada'}</small></li></ul>`;
+// Os dois endereços da corrida, sempre separados: onde buscar e onde entregar.
+// Antes do aceite (oculto), o motoboy vê só o bairro do destino. "vez" marca a parada de agora: 'coleta' ou 'levar'.
+function trajeto(c, { oculto, vez, botoes = {} } = {}) {
+  const r = c.restaurante, cidade = `${c.municipio}/${c.uf}`, sem = !c.destino && !c.bairro;
+  const parada = (k, icone, rotulo, nome, linhas) => `<section class="parada p-${k}${vez ? vez === k ? ' agora' : ' outra' : ''}"><h3>${ic(icone)}${rotulo}${vez === k ? '<span>Agora</span>' : ''}</h3><strong>${nome}</strong>${linhas.filter(Boolean).map(l => `<p>${l}</p>`).join('')}${botoes[k] || ''}</section>`;
+  return `<div class="trajeto">${parada('coleta', 'loja', 'Coleta', esc(r.nome), [esc(r.endereco), r.municipio ? esc(`${r.municipio}/${r.uf}`) : ''])}${oculto
+    ? parada('levar', 'mapa', 'Levar para', esc(c.bairro || cidade), [c.bairro ? esc(cidade) : '', sem ? 'A empresa informa o endereço na retirada' : 'Cliente e endereço completo aparecem quando você aceitar'])
+    : parada('levar', 'mapa', 'Levar para', esc(c.cliente) || 'Cliente não informado', [esc(c.destino), esc([c.bairro, cidade].filter(Boolean).join(', ')), c.destino ? '' : 'Pergunte o endereço à empresa na retirada'])}</div>`;
+}
 
 const CARTAO = {
   // Início da empresa: quem vem, em que etapa está e quanto tempo falta.
@@ -87,10 +95,10 @@ const CARTAO = {
   aberta(c) {
     if (c.status !== 'aberta') return `<article class="ocupada"><span>${esc(c.restaurante.nome)}<small>${esc(c.bairro) || 'Destino na retirada'}</small></span><span>Indisponível<small>Já aceita</small></span></article>`;
     return `<article><div class="linha"><span class="pilula s-aberta">${ic('relogio')}Disponível</span><small>Corrida ${c.codigo}, ${soHora(c.criada)}</small><b class="preco">${preco(c)}</b></div>
-      ${c.exclusiva ? `<p class="alerta">Você é favorito. Prioridade até ${soHora(c.libera_em)}</p>` : ''}${rota(c, true)}<p class="nota">${c.forma === 'empresa' ? 'A empresa paga o frete na retirada' : 'Você recebe o frete do cliente na entrega'}</p>${bt('aceitar_corrida', c.id, 'Aceitar corrida', 1)}</article>`;
+      ${c.exclusiva ? `<p class="alerta">Você é favorito. Prioridade até ${soHora(c.libera_em)}</p>` : ''}${trajeto(c, { oculto: true })}<p class="nota">${c.forma === 'empresa' ? 'A empresa paga o frete na retirada' : 'Você recebe o frete do cliente na entrega'}</p>${bt('aceitar_corrida', c.id, 'Aceitar corrida', 1)}</article>`;
   },
   ganho: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.entregue)}</small><b class="preco">${preco(c)}</b></div><p>${esc(c.restaurante.nome)}</p><p class="${c.pago ? 'nota' : 'alerta'}">${c.pago ? 'Frete recebido' : 'Falta a empresa pagar'}</p>${c.pago ? '' : atalhos(atalho(zap(c.restaurante.telefone, `Olá! Aqui é ${d.eu.nome}, sobre o frete da corrida ${c.codigo} do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(c.restaurante.telefone), 'fone', 'Ligar'))}</article>`,
-  admin: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.criada)}</small>${ATIVAS.includes(c.status) ? menuMais(`<button class="perigo" data-acao="adm_cancelar" data-id="${esc(c.id)}">Cancelar corrida</button>`) : ''}</div>${rota(c)}<div class="entrega"><span>${c.entregador ? esc(c.entregador.nome) : 'Sem motoboy'}<small>${c.gratuita ? 'Sem taxa, pioneira' : `Taxa: ${R$(c.comissao)}`}</small></span><b class="preco">${preco(c)}</b></div></article>`,
+  admin: c => `<article><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}, ${hora(c.criada)}</small>${ATIVAS.includes(c.status) ? menuMais(`<button class="perigo" data-acao="adm_cancelar" data-id="${esc(c.id)}">Cancelar corrida</button>`) : ''}</div>${trajeto(c)}<div class="entrega"><span>${c.entregador ? esc(c.entregador.nome) : 'Sem motoboy'}<small>${c.gratuita ? 'Sem taxa, pioneira' : `Taxa: ${R$(c.comissao)}`}</small></span><b class="preco">${preco(c)}</b></div></article>`,
 };
 
 // Modo corrida: a tela mostra uma corrida e só o próximo passo.
@@ -99,15 +107,16 @@ function modoCorrida() {
   const l = d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)).sort((a, b) => new Date(a.aceita_em) - new Date(b.aceita_em));
   if (!l.length) { $('eFoco').innerHTML = `<div class="nada"><span class="avatar procura" aria-hidden="true">${ic('moto')}</span><h1>Nenhuma corrida em andamento</h1><button class="forte" data-ir="corridas">Ver corridas disponíveis</button></div>`; return; }
   const c = l.find(c => c.id === foco) || l[0], r = c.restaurante, busca = c.status === 'aceita'; foco = c.id;
-  const onde = busca ? r.endereco : [c.destino, c.bairro].filter(Boolean).join(', ');
+  const botoes = {
+    coleta: busca ? atalhos(atalho(mapa([r.endereco, r.municipio, r.uf].filter(Boolean).join(', ')), 'mapa', 'Mapa'), atalho(zap(r.telefone), 'conversa', 'WhatsApp'), atalho(fone(r.telefone), 'fone', 'Ligar')) : '',
+    levar: busca ? '' : atalhos(c.destino ? atalho(mapa([c.destino, c.bairro, c.municipio, c.uf].filter(Boolean).join(', ')), 'mapa', 'Mapa') : '', atalho(zap(c.telefone || r.telefone), 'conversa', c.telefone ? 'Cliente' : 'Empresa'), atalho(fone(c.telefone || r.telefone), 'fone', c.telefone ? 'Ligar' : 'Ligar para empresa')),
+  };
   $('eFoco').innerHTML = (l.length > 1 ? `<div class="segmento" role="group" aria-label="Suas corridas">${l.map(x => `<button data-foco="${esc(x.id)}" aria-pressed="${x === c}">Corrida ${x.codigo}</button>`).join('')}</div>` : '') +
     `<article class="foco"><div class="linha">${pilula(c)}<small>Corrida ${c.codigo}</small>${busca && !c.pago ? menuMais(bt('desistir_corrida', c.id, 'Desistir da corrida')) : ''}</div>${trilha(c)}
-    <p class="sub">${busca ? 'Busque o pedido em' : 'Entregue em'}</p><h1>${busca ? esc(r.nome) : esc(c.cliente) || 'Destino combinado na retirada'}</h1><p class="onde">${esc(onde) || 'Confirme o endereço com a empresa'}</p>
+    <h1>${busca ? 'Busque o pedido' : 'Entregue ao cliente'}</h1>
     ${busca ? c.atrasada ? '<p class="alerta">Passou do prazo de 15 minutos. A empresa já pode cancelar ou chamar outro motoboy.</p>' : `<p class="tempoBusca grande">${contagemBusca(c)}<small>para buscar</small></p>` : ''}
-    ${busca ? atalhos(atalho(mapa(r.endereco), 'mapa', 'Mapa'), atalho(zap(r.telefone), 'conversa', 'WhatsApp'), atalho(fone(r.telefone), 'fone', 'Ligar'))
-      : atalhos(c.destino ? atalho(mapa(`${onde}, ${c.municipio} ${c.uf}`), 'mapa', 'Mapa') : '', atalho(zap(c.telefone || r.telefone), 'conversa', c.telefone ? 'Cliente' : 'Empresa'), atalho(fone(c.telefone || r.telefone), 'fone', c.telefone ? 'Ligar' : 'Ligar para empresa'))}
-    <div class="entrega"><span>${c.pago ? 'Frete já pago pela empresa' : c.forma === 'empresa' ? 'A empresa paga na retirada' : 'Receba do cliente na entrega'}</span><b class="preco">${preco(c)}</b></div>${c.obs ? `<p class="alerta">${esc(c.obs)}</p>` : ''}
-    ${busca ? `<details class="depois"><summary>Ver destino da entrega</summary><p>${lugar(c)}</p></details>` : ''}</article>
+    ${trajeto(c, { vez: busca ? 'coleta' : 'levar', botoes })}
+    <div class="entrega"><span>${c.pago ? 'Frete já pago pela empresa' : c.forma === 'empresa' ? 'A empresa paga na retirada' : 'Receba do cliente na entrega'}</span><b class="preco">${preco(c)}</b></div>${c.obs ? `<p class="alerta">${esc(c.obs)}</p>` : ''}</article>
     <div class="passo">${busca ? bt('coletar_corrida', c.id, 'Peguei o pedido', 1) : bt('entregar_corrida', c.id, 'Entreguei', 1)}</div>`;
 }
 const lista = (id, l, tipo, txt) => { $(id).innerHTML = l.map(CARTAO[tipo]).join('') || vazio(txt); };
@@ -494,7 +503,7 @@ const guiaAndroid = () => instalador
     const i = instalador; instalador = null; i.prompt(); await i.userChoice; seguirAvisos();
   }, 'instalar')
   : abrirGuia('Instale o Levaí no seu celular', `${passos([
-    ['tresp', 'No Chrome, toque nos <b>três pontos</b>, no canto de cima.'],
+    ['pontos', 'No Chrome, toque nos <b>três pontos</b>, no canto de cima.'],
     ['somar', 'Toque em <b>Adicionar à tela inicial</b> ou em <b>Instalar app</b> e confirme.'],
     ['casa', 'Abra o Levaí pelo <b>ícone novo</b> e entre na sua conta.']])}<p class="nota">Abriu pelo Instagram ou Facebook? Abra este endereço no Chrome: <b>${esc(location.host)}</b></p>`, 'Continuar', seguirAvisos, 'instalar');
 const guiaInstalar = () => noIphone ? guiaIphone() : guiaAndroid();

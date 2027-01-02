@@ -709,7 +709,8 @@ begin
       -- Dados do cliente ficam ocultos até o entregador aceitar.
       'destino', case when c.ve then c.destino end, 'cliente', case when c.ve then c.cliente end,
       'telefone', case when c.ve then c.telefone end, 'obs', case when c.ve then c.obs end,
-      'restaurante', jsonb_build_object('nome', p.nome, 'endereco', p.endereco, 'telefone', case when c.ve then p.telefone end),
+      'restaurante', jsonb_build_object('nome', p.nome, 'endereco', p.endereco, 'municipio', p.municipio, 'uf', p.uf,
+        'telefone', case when c.ve then p.telefone end),
       'entregador', case when c.ve and e.id is not null then jsonb_build_object('id', e.id, 'nome', e.nome, 'telefone', e.telefone, 'pix', e.pix,
         'nota_soma', e.nota_soma, 'nota_qtd', e.nota_qtd) end
     ) order by c.criada desc)
