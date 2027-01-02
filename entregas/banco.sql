@@ -161,7 +161,7 @@ create function public.levai_dia(p timestamptz) returns date
 language sql stable set search_path = '' as $$ select ((p at time zone 'America/Sao_Paulo') - interval '5 hours')::date $$;
 
 -- Notificação no celular. Devolve quem tem aparelho inscrito. Falha nunca impede a operação.
-create function public.levai_push(p_perfis uuid[], p_titulo text, p_texto text) returns uuid[]
+create function public.levai_push(p_perfis uuid[], p_titulo text, p_texto text, p_espera integer default 0) returns uuid[]
 language plpgsql security definer set search_path = '' as $$
 declare a public.ajustes; segredo text; l jsonb; quem uuid[];
 begin
@@ -173,11 +173,36 @@ begin
   if l is null then return '{}'; end if;
   perform net.http_post(url := a.push_url,
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-levai-segredo', segredo),
-    body := jsonb_build_object('inscricoes', l, 'titulo', p_titulo, 'texto', p_texto), timeout_milliseconds := 10000);
+    body := jsonb_build_object('inscricoes', l, 'titulo', p_titulo, 'texto', p_texto, 'espera', p_espera), timeout_milliseconds := 10000);
   return quem;
 exception when others then
   raise warning 'Notificação falhou: %', sqlerrm;
   return '{}';
+end $$;
+
+-- Chaves das notificações, guardadas no Vault. Só a função "avisar", com a credencial interna, lê e cria.
+create function public.levai_chaves() returns jsonb
+language sql security definer set search_path = '' as $$
+  select jsonb_build_object('segredo', (select decrypted_secret from vault.decrypted_secrets where name = 'levai_segredo'),
+    'publica', (select decrypted_secret from vault.decrypted_secrets where name = 'levai_vapid_publica'),
+    'privada', (select decrypted_secret from vault.decrypted_secrets where name = 'levai_vapid_privada'),
+    'contato', (select site from public.ajustes));
+$$;
+create function public.levai_guardar_chaves(p_publica text, p_privada text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.ajustes for update;
+  if exists (select 1 from vault.decrypted_secrets where name = 'levai_vapid_privada') then return; end if;
+  perform vault.create_secret(p_publica, 'levai_vapid_publica');
+  perform vault.create_secret(p_privada, 'levai_vapid_privada');
+end $$;
+-- Notificação de teste para os aparelhos de quem chama, com 10 segundos para bloquear a tela.
+create function public.testar_aviso() returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu(null);
+begin
+  if public.levai_push(array[eu.id], 'Notificação de teste do Levaí', 'Deu certo! É assim que o aviso chega com a tela fechada.', 10) = '{}' then
+    raise exception 'Este aparelho ainda não está pronto para receber notificações.'; end if;
 end $$;
 
 -- Avisa por celular e e-mail: p_favoritos = true, só os favoritos da empresa; false, os demais entregadores
@@ -765,11 +790,13 @@ end $$;
 
 -- Só quem está logado chama as funções do site; as internas ficam fechadas.
 revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), public.levai_avisar(uuid, boolean), public.levai_expirar(),
-  public.levai_abrir(), public.levai_tel(text), public.levai_dia(timestamptz), public.levai_push(uuid[], text, text),
+  public.levai_abrir(), public.levai_tel(text), public.levai_dia(timestamptz), public.levai_push(uuid[], text, text, integer),
+  public.levai_chaves(), public.levai_guardar_chaves(text, text),
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
+grant execute on function public.levai_chaves(), public.levai_guardar_chaves(text, text) to service_role;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('pedir_recarga','cancelar_recarga','adm_recarga','adm_pix','criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_pioneira','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
+    and p.proname in ('testar_aviso','pedir_recarga','cancelar_recarga','adm_recarga','adm_pix','criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_pioneira','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);
@@ -802,10 +829,12 @@ select cron.schedule('levai-abrir', '* * * * *', 'select public.levai_abrir()');
 -- Nunca coloque a chave da Brevo em config.js, que é público.
 -- ============================================================
 -- PARA LIGAR AS NOTIFICAÇÕES NO CELULAR:
--- 1. Gere o par de chaves VAPID (npx web-push generate-vapid-keys). A pública vai em config.js.
--- 2. Publique supabase/functions/avisar com a opção "Verify JWT" desligada e cadastre nos Secrets dela:
---    VAPID_PUBLICA, VAPID_PRIVADA, VAPID_CONTATO (mailto:seu-email) e LEVAI_SEGREDO (uma senha longa).
--- 3. Rode, trocando os valores. O segredo é o mesmo do passo 2:
---   select vault.create_secret('SENHA-LONGA', 'levai_segredo');
---   update public.ajustes set push_url = 'https://SEU-PROJETO.supabase.co/functions/v1/avisar';
+-- 1. Rode, trocando o endereço do site e o do projeto. O segredo nasce no Vault e ninguém precisa vê-lo:
+--   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'levai_segredo');
+--   update public.ajustes set site = 'https://endereco-do-site', push_url = 'https://SEU-PROJETO.supabase.co/functions/v1/avisar';
+-- 2. Publique supabase/functions/avisar com a opção "Verify JWT" desligada (ela confere o segredo).
+-- 3. Faça a primeira chamada, que cria as chaves, e copie a pública para VAPID_PUBLICA em config.js:
+--   select net.http_post(url := push_url, body := '{}', headers := jsonb_build_object('Content-Type', 'application/json',
+--     'x-levai-segredo', (select decrypted_secret from vault.decrypted_secrets where name = 'levai_segredo'))) from public.ajustes;
+--   select decrypted_secret from vault.decrypted_secrets where name = 'levai_vapid_publica';
 -- ============================================================

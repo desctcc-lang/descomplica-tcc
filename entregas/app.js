@@ -437,6 +437,7 @@ function tocar() {
   }
 }
 const mostrarSom = () => { const t = som ? 'Desligar som e avisos' : 'Ligar som e avisos'; $('btnAvisos').setAttribute('aria-pressed', som); $('btnAvisos').setAttribute('aria-label', t); $('btnAvisos').title = t; };
+const LIGADAS = 'Som e notificações ligados';
 async function inscrever() {
   const chave = window.CONFIG?.VAPID_PUBLICA;
   if (fonte.demo) return 'Som ligado. No site publicado, o aviso também chega com a tela fechada.';
@@ -447,7 +448,7 @@ async function inscrever() {
   const bin = Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const s = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bin })).toJSON();
   await fonte.acao('salvar_inscricao', { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth });
-  return 'Som e notificações ligados';
+  return LIGADAS;
 }
 async function desinscrever() {
   if (fonte.demo || !('serviceWorker' in navigator)) return;
@@ -462,6 +463,14 @@ $('btnAvisos').onclick = async () => {
   } catch (x) { toast((ligar ? 'Som ligado, mas a notificação falhou: ' : 'Não consegui desligar: ') + x.message); } finally { $('btnAvisos').disabled = false; }
 };
 mostrarSom();
+// O dono testa no próprio aparelho: inscreve, pede o aviso ao banco e tem 10 segundos para bloquear a tela.
+$('btnTeste').onclick = async () => {
+  $('btnTeste').disabled = true;
+  try {
+    const r = await inscrever(); if (r !== LIGADAS) return toast(r.replace('Som ligado. ', ''));
+    await fonte.acao('testar_aviso', {}); toast('Bloqueie a tela agora. O aviso chega em cerca de 10 segundos.');
+  } catch (x) { toast('O teste falhou: ' + x.message); } finally { $('btnTeste').disabled = false; }
+};
 
 async function agir(nome, args, ok) { const r = await fonte.acao(nome, args); await atualizar(); toast(typeof ok === 'function' ? ok(r) : ok); }
 
