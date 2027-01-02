@@ -118,7 +118,7 @@ function notaForma() {
   const v = centavos($('valor').value), frete = v > 0 ? R$(v) : 'o frete';
   $('valor').required = $('forma').value === 'cliente';
   $('rNota').textContent = ($('forma').value === 'empresa' ? `Você paga ${frete} direto ao motoboy quando ele buscar o pedido.` : `O motoboy recebe ${frete} do cliente na entrega. Avise o cliente antes.`) +
-    (d.eu.gratis && d.comissao ? ` Corrida sem taxa: você ainda tem ${d.eu.gratis} grátis.` : ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se o motoboy desistir. Depois do aceite, você só pode cancelar se ele não buscar o pedido em 15 minutos. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`);
+    (d.eu.gratis && d.comissao ? ` Corrida sem taxa: você ainda tem ${d.eu.gratis} grátis.` : ` O site cobra da empresa só a taxa de ${R$(d.comissao)}, no aceite. Ela volta se o motoboy desistir ou se você cancelar porque ele não buscou o pedido em 15 minutos. Antes desse prazo, não dá para cancelar depois do aceite. Sem crédito, ela fica em aberto até o limite de R$ 2,00.`);
 }
 
 // ---------- Painel de pedidos da empresa ----------
@@ -510,7 +510,10 @@ document.querySelector('main').addEventListener('click', async e => {
   if (acao === 'trocar_entregador') return confirma('Chamar outro motoboy?', `${c.entregador.nome} passou dos 15 minutos. A corrida volta para a lista sem nova taxa, e ele não a vê mais.`, 'Chamar outro', OK[acao]);
   if (acao === 'marcar_pago' && !c.valor) return abrir({ titulo: 'Quanto você pagou?', texto: `Frete pago direto a ${c.entregador.nome}.`, campos: [{ id: 'valor', nome: 'Valor em reais', valor: '', num: 1 }], sim: 'Registrar', fazer: v => agir(acao, { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite o valor como 8,00.') }, OK[acao]) });
   if (acao === 'copiar') { try { await navigator.clipboard.writeText(c.entregador.pix); toast('Chave Pix copiada'); } catch { toast('Copie a chave: ' + c.entregador.pix); } return; }
-  if (acao === 'cancelar_corrida') return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} não buscou o pedido em 15 minutos. ${c.gratuita ? 'Ao cancelar, esta corrida grátis não volta.' : c.comissao ? `Ao cancelar, a taxa de ${R$(c.comissao)} não volta.` : ''} Se ainda precisa da entrega, toque em Chamar outro motoboy, sem nova taxa.` : c.taxa_paga && c.gratuita ? 'Um motoboy já tinha aceitado, então esta corrida grátis não volta.' : c.taxa_paga ? `A taxa de ${R$(c.comissao)} já foi cobrada no primeiro aceite e não volta.` : 'Nenhuma taxa será cobrada.', 'Cancelar corrida', 'Corrida cancelada');
+  if (acao === 'cancelar_corrida') {
+    const taxa = c.pago ? (c.gratuita ? 'O frete já foi pago, então esta corrida grátis não volta.' : c.comissao ? `O frete já foi pago, então a taxa de ${R$(c.comissao)} não volta.` : '') : c.gratuita ? 'A corrida grátis volta para você.' : c.taxa_paga && c.comissao ? `A taxa de ${R$(c.comissao)} volta para o seu crédito.` : 'Nenhuma taxa será cobrada.';
+    return confirma('Cancelar corrida?', c.entregador ? `${c.entregador.nome} não buscou o pedido em 15 minutos. ${taxa}${c.pago ? ' Combine com ele a devolução do frete.' : ' Se ainda precisa da entrega, toque em Chamar outro motoboy.'}` : taxa, 'Cancelar corrida', 'Corrida cancelada');
+  }
   if (acao === 'adm_cancelar') return confirma('Cancelar corrida?', 'A taxa do app volta para o crédito da empresa. Frete já pago precisa ser acertado entre eles.', 'Cancelar corrida', 'Corrida cancelada');
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros motoboys.', 'Desistir', 'Corrida devolvida');
   if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : c.pago ? 'A empresa já registrou o pagamento do frete.' : `A empresa verá que ainda precisa pagar ${c.valor ? R$(c.valor) : 'o frete'} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', () => { festejar(); return 'Entrega concluída'; });

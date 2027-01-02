@@ -85,7 +85,9 @@ function criarDemo() {
       if (x?.status === 'aceita' && !vencida(x)) falha('Depois do aceite, só é possível cancelar se o motoboy não buscar o pedido em 15 minutos.');
       if (x?.status === 'coletada') falha('O pedido já saiu para entrega e não pode ser cancelado.');
       const c = troca(b, a.p_id, ['aberta', 'aceita'], { status: 'cancelada' }, 'Essa corrida não pode mais ser cancelada.', 'restaurante_id');
-      if (c.taxa_paga) c.cobrada = atras(0); else devolver(b, c);
+      if (c.pago) { if (c.taxa_paga) c.cobrada = atras(0); return; }
+      devolver(b, c);
+      if (c.taxa_paga) { c.taxa_paga = false; mexer(b, c, 1); }
     },
     trocar_entregador(b, a) {
       const x = b.corridas.find(c => c.id === a.p_id);

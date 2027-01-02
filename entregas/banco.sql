@@ -289,8 +289,8 @@ begin
   return n;
 end $$;
 
--- Depois do aceite, a empresa só cancela se o motoboy não buscar o pedido em 15 minutos, e a taxa fica com o site
--- para não virar ponte de graça. Depois da coleta, não cancela mais.
+-- Depois do aceite, a empresa só cancela se o motoboy não buscar o pedido em 15 minutos, e a taxa volta.
+-- Com o frete já pago, o motoboy apareceu: a taxa fica com o site. Depois da coleta, não cancela mais.
 create function public.cancelar_corrida(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('restaurante'); c public.corridas;
@@ -301,8 +301,12 @@ begin
   if c.status = 'aceita' and c.aceita > now() - interval '15 minutes' then
     raise exception 'Depois do aceite, só é possível cancelar se o motoboy não buscar o pedido em 15 minutos.';
   end if;
-  update public.corridas set status = 'cancelada', cobrada = case when c.taxa_paga then now() end where id = c.id;
-  if c.gratuita and not c.taxa_paga then update public.perfis set gratis = gratis + 1 where id = eu.id; end if;
+  update public.corridas set status = 'cancelada', taxa_paga = c.taxa_paga and c.pago,
+    cobrada = case when c.taxa_paga and c.pago then now() end where id = c.id;
+  if not c.pago then
+    update public.perfis set saldo = saldo + case when c.taxa_paga then c.comissao else 0 end,
+      gratis = gratis + case when c.gratuita then 1 else 0 end where id = eu.id;
+  end if;
   if c.entregador_id is not null then
     perform public.levai_push(array[c.entregador_id], format('Corrida %s cancelada', c.codigo), format('%s cancelou. Não vá até a coleta.', eu.nome));
   end if;
