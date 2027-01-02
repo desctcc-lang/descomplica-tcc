@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Aplicativo de entregas que liga restaurantes a motoboys autônomos. O restaurante chama a corrida, o entregador aceita, coleta e entrega, e o dono acompanha taxas, créditos e cadastros. A empresa também chama em um toque e controla pedidos, favoritos, bloqueios, entradas e saídas. Feito para celular, com menu embaixo e botão laranja de chamar. Dados de exemplo.">
 <meta name="description" content="Chame um motoboy da sua cidade em um toque e acompanhe o pedido até a entrega.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=abdb705397">
+<link rel="stylesheet" href="style.css?v=d3d7be079e">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icone.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -60,7 +60,7 @@
       <fieldset class="tipos"><legend>Como você vai usar o Levaí?</legend><label class="tipo"><input type="radio" name="cTipo" value="restaurante"><svg class="ic" aria-hidden="true"><use href="#i-loja"/></svg><b>Sou empresa</b><small>Quero chamar motoboy</small></label><label class="tipo"><input type="radio" name="cTipo" value="entregador"><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg><b>Sou motoboy</b><small>Quero fazer entregas</small></label></fieldset>
       <label for="cNome" id="cNomeTxt">Nome</label><input id="cNome" maxlength="80" autocomplete="name">
       <label for="cTel">WhatsApp com DDD</label><input id="cTel" type="tel" maxlength="20" autocomplete="tel">
-      <div class="par mun"><div><label for="cMun">Município</label><input id="cMun" maxlength="80"></div><div><label for="cUf">UF</label><select id="cUf" class="uf"></select></div></div>
+      <div class="par mun"><div><label for="cUf">Estado</label><select id="cUf" class="uf" data-mun="cMun"></select></div><div><label for="cMun">Município</label><select id="cMun" disabled></select></div></div>
       <div id="cEndBox"><label for="cEnd">Endereço de coleta</label><input id="cEnd" maxlength="200"></div>
       <div id="cPixBox" hidden><label for="cPix">Chave Pix para receber</label><input id="cPix" maxlength="120"></div>
     </div>
@@ -146,7 +146,7 @@
       
       <label for="destino">Levar para: endereço do cliente (opcional)</label><input id="destino" maxlength="200" placeholder="Rua, número e complemento">
       <label for="bairro">Bairro (opcional)</label><input id="bairro" maxlength="80">
-      <div class="par mun"><div><label for="municipio">Município</label><input id="municipio" required maxlength="80"></div><div><label for="uf">UF</label><select id="uf" class="uf" required></select></div></div>
+      <div class="par mun"><div><label for="uf">Estado</label><select id="uf" class="uf" data-mun="municipio" required></select></div><div><label for="municipio">Município</label><select id="municipio" required disabled></select></div></div>
       <div class="par"><div><label for="nomeCliente">Cliente (opcional)</label><input id="nomeCliente" maxlength="80"></div>
       <div><label for="telCliente">Telefone do cliente</label><input id="telCliente" type="tel" maxlength="20"></div></div>
       <label for="valor">Valor do frete</label><input id="valor" inputmode="decimal" placeholder="8,00">
@@ -189,6 +189,7 @@
 <div id="toast" role="status" popover="manual"></div>
 <script src="config.js?v=c72602d9bc"></script>
 <script src="dados.js?v=242971cf81"></script>
-<script src="app.js?v=e23d640b5d"></script>
+<script src="municipios.js?v=80afa639e5"></script>
+<script src="app.js?v=91f9ff9f23"></script>
 </body>
 </html>

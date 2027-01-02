@@ -6,10 +6,10 @@ endereço um código do conteúdo (app.js?v=...): mudou o arquivo, mudou o ender
 import hashlib, pathlib, re, sys, zipfile
 
 pasta = pathlib.Path(__file__).parent
-ARQUIVOS = 'index.html style.css app.js dados.js config.js sw.js manifest.json icone.png capa.webp capa-celular.webp'.split()
+ARQUIVOS = 'index.html style.css app.js dados.js config.js municipios.js sw.js manifest.json icone.png capa.webp capa-celular.webp'.split()
 pagina = pasta / 'index.html'
 html = pagina.read_text()
-for nome in ('style.css', 'config.js', 'dados.js', 'app.js'):
+for nome in ('style.css', 'config.js', 'dados.js', 'municipios.js', 'app.js'):
     codigo = hashlib.sha256((pasta / nome).read_bytes()).hexdigest()[:10]
     html, n = re.subn(r'((?:src|href)=")%s(?:\?v=\w+)?"' % re.escape(nome), r'\g<1>%s?v=%s"' % (nome, codigo), html)
     assert n == 1, nome

@@ -23,10 +23,21 @@ const MOTIVOS = ['Demorou para buscar', 'Demorou na entrega', 'Errou ou não ach
 const preco = c => c.valor ? R$(c.valor) : 'A combinar';
 const contagem = m => Object.entries(m || {}).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} (${n})`).join(', ');
 const ATIVAS = ['aberta', 'aceita', 'coletada'];
-const UFS = 'AC,AL,AP,AM,BA,CE,DF,ES,GO,MA,MT,MS,MG,PA,PB,PR,PE,PI,RJ,RN,RS,RO,RR,SC,SP,SE,TO'.split(',');
 const opcoes = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('');
-const ufs = [['', 'UF'], ...UFS.map(u => [u, u])];
-for (const s of document.querySelectorAll('.uf')) s.innerHTML = opcoes(ufs);
+const limpo = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Estado e município andam juntos: o município só abre depois do estado e mostra só as cidades dele.
+const ufs = [['', 'Escolha'], ...Object.entries(window.MUNICIPIOS).map(([u, [nome]]) => [u, nome])];
+function listarMunicipios(uf, atual = '') {
+  const m = $(uf.dataset.mun), nomes = uf.value ? window.MUNICIPIOS[uf.value][1].split('|') : [];
+  // Cadastro antigo, digitado à mão: acha a cidade sem ligar para acento ou maiúscula e, se não achar, mantém o que estava.
+  const certo = nomes.find(n => limpo(n) === limpo(atual).trim()) || atual;
+  m.innerHTML = opcoes([['', uf.value ? 'Escolha' : 'Escolha antes o estado'], ...(certo && !nomes.includes(certo) ? [certo] : []), ...nomes].map(n => Array.isArray(n) ? n : [n, n]), certo);
+  m.disabled = !uf.value;
+}
+const porLugar = (uf, sigla, municipio) => { uf.value = sigla || ''; listarMunicipios(uf, sigla ? municipio : ''); };
+document.addEventListener('change', e => { if (e.target.dataset?.mun) listarMunicipios(e.target); });
+for (const s of document.querySelectorAll('.uf')) { s.innerHTML = opcoes(ufs); listarMunicipios(s); }
+
 let fonte, d, ultimo = '', modo = 'entrar', papelDemo = 'restaurante', vez = 0, confirmar;
 
 function flutuar(el, ms) {
@@ -134,7 +145,6 @@ function notaForma() {
 const ETAPAS = ['aberta', 'aceita', 'coletada', 'entregue'];
 const FILTROS = { aberta: c => c.status === 'aberta', aceita: c => c.status === 'aceita', coletada: c => c.status === 'coletada', entregue: c => c.status === 'entregue', pagar: falta, avaliar: c => c.status === 'entregue' && !c.nota, perdida: c => ['cancelada', 'expirada'].includes(c.status) };
 const NOMES = { ...Object.fromEntries(ETAPAS.map(k => [k, ESTADO[k][1]])), pagar: 'Frete a pagar', avaliar: 'Entregas para avaliar', perdida: 'Cancelados ou expirados' };
-const limpo = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const abertos = new Set();
 let filtro = '';
 
@@ -334,7 +344,7 @@ const telas = {
     const q = (k, v, t, f) => `<button data-quadro="${f}"><b>${v}</b><span>${t}</span></button>`;
     $('rQuadros').innerHTML = q('mes', R$(d.mes.fretes), `em fretes pagos neste mês, ${d.mes.n} ${d.mes.n === 1 ? 'entrega' : 'entregas'}`, '') + q('pagar', d.resumo.tudo.pagar, 'fretes a pagar', 'pagar') + q('avaliar', d.resumo.tudo.avaliar, 'entregas para avaliar', 'avaliar');
     $('rPioneira').hidden = !d.eu.gratis; $('rPioneira').innerHTML = `<b>${d.eu.gratis}</b><span><strong>${d.eu.gratis === 1 ? 'corrida grátis' : 'corridas grátis'}</strong><small>Benefício de empresa pioneira. O frete do motoboy continua normal.</small></span>`;
-    if (!$('municipio').value && !$('uf').value) { $('municipio').value = d.eu.municipio; $('uf').value = d.eu.uf; }
+    if (!$('municipio').value && !$('uf').value) porLugar($('uf'), d.eu.uf, d.eu.municipio);
     notaForma();
     // Quem está vindo buscar aparece primeiro.
     const vez = { aceita: 0, aberta: 1, coletada: 2 };
@@ -548,7 +558,7 @@ async function agir(nome, args, ok) { const r = await fonte.acao(nome, args); aw
 // Janela única para confirmar ações e preencher campos.
 function abrir({ titulo, texto = '', campos = [], sim, fazer }) {
   $('dTit').textContent = titulo; $('dTxt').textContent = texto; $('dErro').textContent = ''; $('dSim').textContent = sim;
-  $('dCampos').innerHTML = campos.map(c => `<label for="d_${c.id}">${c.nome}</label>` + (c.opcoes ? `<select id="d_${c.id}">${opcoes(c.opcoes, c.valor)}</select>` : `<input id="d_${c.id}" value="${esc(c.valor)}" maxlength="200"${c.num ? ' inputmode="decimal"' : ''}>`)).join('');
+  $('dCampos').innerHTML = campos.map(c => `<label for="d_${c.id}">${c.nome}</label>` + (c.opcoes ? `<select id="d_${c.id}"${c.mun ? ` data-mun="${c.mun}"` : ''}>${opcoes(c.opcoes, c.valor)}</select>` : `<input id="d_${c.id}" value="${esc(c.valor)}" maxlength="200"${c.num ? ' inputmode="decimal"' : ''}>`)).join('');
   confirmar = () => fazer(Object.fromEntries(campos.map(c => [c.id, $('d_' + c.id).value.trim()])));
   $('dNao').hidden = sim === 'Entendi'; $('dlg').showModal();
 }
@@ -618,8 +628,9 @@ $('btnDados').onclick = () => {
   const eu = d.eu, campos = [{ id: 'nome', nome: 'Nome', valor: eu.nome }, { id: 'telefone', nome: 'WhatsApp com DDD', valor: eu.telefone }];
   if (eu.tipo === 'restaurante') campos.push({ id: 'endereco', nome: 'Endereço de coleta', valor: eu.endereco });
   if (eu.tipo === 'entregador') campos.push({ id: 'pix', nome: 'Chave Pix para receber', valor: eu.pix }, { id: 'avisos', nome: 'Receber aviso de corrida nova no meu município', valor: eu.avisos ? 's' : 'n', opcoes: [['s', 'Sim'], ['n', 'Não']] });
-  if (eu.tipo !== 'admin') campos.splice(2, 0, { id: 'municipio', nome: 'Município', valor: eu.municipio }, { id: 'uf', nome: 'UF', valor: eu.uf, opcoes: ufs });
-  abrir({ titulo: { restaurante: 'Dados da empresa', entregador: 'Dados do motoboy', admin: 'Meus dados' }[eu.tipo], campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Informe município e UF.'); if (eu.tipo !== 'admin' && !numero(v.telefone)) throw new Error(TEL_RUIM); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
+  if (eu.tipo !== 'admin') campos.splice(2, 0, { id: 'uf', nome: 'Estado', valor: eu.uf, opcoes: ufs, mun: 'd_municipio' }, { id: 'municipio', nome: 'Município', valor: '', opcoes: [] });
+  abrir({ titulo: { restaurante: 'Dados da empresa', entregador: 'Dados do motoboy', admin: 'Meus dados' }[eu.tipo], campos, sim: 'Salvar', fazer: v => { if (!v.nome) throw new Error('Informe o nome.'); if (eu.tipo !== 'admin' && !(v.municipio && v.uf)) throw new Error('Escolha o estado e o município.'); if (eu.tipo !== 'admin' && !numero(v.telefone)) throw new Error(TEL_RUIM); return agir('salvar_perfil', { p_nome: v.nome, p_telefone: v.telefone, p_endereco: v.endereco ?? eu.endereco, p_pix: v.pix ?? eu.pix, p_municipio: v.municipio ?? eu.municipio, p_uf: v.uf ?? eu.uf, p_avisos: v.avisos ? v.avisos === 's' : eu.avisos }, 'Dados salvos'); } });
+  if (eu.tipo !== 'admin') porLugar($('d_uf'), eu.uf, eu.municipio);
 };
 
 const publicado = fav => n => `Corrida publicada${fav ? ' para seus favoritos' : ''}. ${avisos(n)}${n && fonte.demo ? ' (simulado)' : ''}`;
