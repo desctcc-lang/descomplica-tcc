@@ -460,31 +460,51 @@ const gravarSom = v => { som = v; try { localStorage.setItem('levai-som', v ? '1
 $('btnAvisos').onclick = async () => {
   const ligar = !som; gravarSom(ligar); $('btnAvisos').disabled = true;
   try {
-    if (ligar) { preparar(); await audio?.resume(); tocar(); const r = await inscrever(); if (noIphone && !instalado && !fonte.demo) guiaInstalar(); else if (noIphone && permissao() === 'denied') guiaNegado(); else toast(r); } else { await desinscrever(); toast('Som e avisos desligados'); }
+    if (ligar) { preparar(); await audio?.resume(); tocar(); const r = await inscrever(); if (noIphone && !instalado && !fonte.demo) guiaInstalar(); else if (!fonte.demo && permissao() === 'denied') guiaNegado(); else toast(r); } else { await desinscrever(); toast('Som e avisos desligados'); }
   } catch (x) { toast((ligar ? 'Som ligado, mas a notificação falhou: ' : 'Não consegui desligar: ') + x.message); } finally { $('btnAvisos').disabled = false; }
 };
 mostrarSom();
 
-// ---------- Primeiro acesso no iPhone ----------
-// O iPhone só entrega notificação ao site instalado na Tela de Início: no navegador, mostra como instalar;
-// aberto pelo ícone, oferece ligar os avisos.
+// ---------- Primeiro acesso em cada aparelho ----------
+// iPhone: só entrega notificação ao site instalado na Tela de Início. No navegador, mostra como instalar; pelo ícone, liga os avisos.
+// Android: oferece instalar, com um toque quando o navegador permite, e liga os avisos mesmo sem instalar.
+// Computador: só liga os avisos.
 const noIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const noAndroid = /Android/.test(navigator.userAgent), aparelho = noIphone ? 'iPhone' : noAndroid ? 'celular' : 'computador';
 const instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const permissao = () => 'Notification' in window && 'PushManager' in window ? Notification.permission : 'sem';
-let fazerGuia;
-function abrirGuia(titulo, html, botao, fazer) {
+let fazerGuia, instalador;
+addEventListener('beforeinstallprompt', e => { if (!noAndroid) return; e.preventDefault(); instalador = e; if ($('shGuia').open && $('shGuia').dataset.passo === 'instalar') guiaInstalar(); });
+function abrirGuia(titulo, html, botao, fazer, passo = '') {
+  $('shGuia').dataset.passo = passo;
   $('tGuia').textContent = titulo; $('guiaTxt').innerHTML = html; $('guiaOk').textContent = botao; fazerGuia = fazer;
   if (!$('shGuia').open) $('shGuia').showModal();
 }
 $('guiaOk').onclick = () => fazerGuia ? fazerGuia() : $('shGuia').close();
 const passos = l => `<ol class="roteiro">${l.map(([i, t]) => `<li><p>${t}</p>${i ? ic(i) : ''}</li>`).join('')}</ol>`;
-const guiaInstalar = () => abrirGuia('Instale o Levaí no seu iPhone', `<p>Sem instalar, o iPhone não avisa com a tela bloqueada. Leva menos de 1 minuto.</p>${passos([
+const guiaIphone = () => abrirGuia('Instale o Levaí no seu iPhone', `<p>Sem instalar, o iPhone não avisa com a tela bloqueada. Leva menos de 1 minuto.</p>${passos([
   ['partilhar', 'Toque em <b>Compartilhar</b>, na barra do navegador. Se não achar, toque antes nos <b>três pontos</b>.'],
   ['somar', 'Role a lista, toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.'],
   ['casa', 'Abra o Levaí pelo <b>ícone novo</b> e entre com o mesmo e-mail e senha.'],
   ['sino', 'Toque em <b>Ligar avisos</b> e em <b>Permitir</b>.']])}<p class="nota">Não aparece Adicionar à Tela de Início? Abra este endereço no Safari: <b>${esc(location.host)}</b></p>`, 'Entendi');
-const guiaNegado = () => abrirGuia('Libere os avisos no iPhone', passos([['', 'Abra os <b>Ajustes</b> do iPhone.'], ['', 'Toque em <b>Notificações</b> e depois em <b>Levaí</b>.'], ['', 'Ligue <b>Permitir Notificações</b> e volte para cá.'], ['', 'Toque no <b>sino</b>, no topo da tela.']]), 'Entendi');
-const guiaAvisos = () => abrirGuia('Ligue os avisos', `<div class="quem"><span class="avatar" aria-hidden="true">${ic('sino')}</span><p>${d.eu.tipo === 'entregador' ? 'Receba as corridas novas mesmo com a tela bloqueada.' : 'Saiba quando o motoboy aceitar e entregar, mesmo com a tela bloqueada.'}</p></div><p class="nota">O iPhone vai perguntar. Toque em Permitir.</p>`, 'Ligar avisos', async () => {
+// Instalar é opcional no Android: depois do guia, vem o convite para ligar os avisos.
+const seguirAvisos = () => { if (d.eu.tipo !== 'admin' && permissao() === 'default') guiaAvisos(); else $('shGuia').close(); };
+const guiaAndroid = () => instalador
+  ? abrirGuia('Instale o Levaí no seu celular', `<div class="quem"><span class="avatar" aria-hidden="true">${ic('casa')}</span><p>O Levaí vira um aplicativo na sua tela inicial, sem passar pela loja.</p></div>`, 'Instalar agora', async () => {
+    const i = instalador; instalador = null; i.prompt(); await i.userChoice; seguirAvisos();
+  }, 'instalar')
+  : abrirGuia('Instale o Levaí no seu celular', `${passos([
+    ['tresp', 'No Chrome, toque nos <b>três pontos</b>, no canto de cima.'],
+    ['somar', 'Toque em <b>Adicionar à tela inicial</b> ou em <b>Instalar app</b> e confirme.'],
+    ['casa', 'Abra o Levaí pelo <b>ícone novo</b> e entre na sua conta.']])}<p class="nota">Abriu pelo Instagram ou Facebook? Abra este endereço no Chrome: <b>${esc(location.host)}</b></p>`, 'Continuar', seguirAvisos, 'instalar');
+const guiaInstalar = () => noIphone ? guiaIphone() : guiaAndroid();
+const guiaNegado = () => abrirGuia(`Libere os avisos no ${aparelho}`, passos(noAndroid ? [
+  ['', instalado ? 'Segure o dedo no <b>ícone do Levaí</b> e toque em <b>Informações do app</b>.' : 'Toque no <b>ícone à esquerda do endereço</b> do site e em <b>Permissões</b>.'],
+  ['', 'Toque em <b>Notificações</b> e ligue a permissão.'], ['', 'Volte para cá e toque no <b>sino</b>, no topo da tela.']] : !noIphone ? [
+  ['', 'Clique no <b>ícone à esquerda do endereço</b> do site. No Safari do Mac, abra <b>Ajustes</b> e <b>Sites</b>.'],
+  ['', 'Procure <b>Notificações</b> e escolha <b>Permitir</b>.'], ['', 'Recarregue a página e clique no <b>sino</b>, no topo.']] : [['', 'Abra os <b>Ajustes</b> do iPhone.'], ['', 'Toque em <b>Notificações</b> e depois em <b>Levaí</b>.'], ['', 'Ligue <b>Permitir Notificações</b> e volte para cá.'], ['', 'Toque no <b>sino</b>, no topo da tela.']]), 'Entendi');
+const fechada = noIphone || noAndroid ? 'mesmo com a tela bloqueada' : 'mesmo com a página fechada';
+const guiaAvisos = () => abrirGuia(noIphone || noAndroid ? 'Ligue os avisos' : 'Ligue os avisos neste computador', `<div class="quem"><span class="avatar" aria-hidden="true">${ic('sino')}</span><p>${d.eu.tipo === 'entregador' ? `Receba as corridas novas ${fechada}.` : `Saiba quando o motoboy aceitar e entregar, ${fechada}.`}</p></div><p class="nota">${noIphone || noAndroid ? `O ${aparelho} vai perguntar. Toque em Permitir.` : 'O navegador vai perguntar, perto do endereço do site. Clique em Permitir. Deixe o navegador em execução para receber.'}</p>`, 'Ligar avisos', async () => {
   $('guiaOk').disabled = true;
   try {
     gravarSom(true); preparar(); const r = await inscrever();
@@ -495,14 +515,14 @@ const guiaAvisos = () => abrirGuia('Ligue os avisos', `<div class="quem"><span c
 let guiado = '';
 function guiar() {
   if (fonte.demo || guiado === d.eu.id || document.querySelector('dialog[open]')) return; guiado = d.eu.id;
+  const p = permissao(), dono = d.eu.tipo === 'admin';
+  const instalar = (noIphone || noAndroid) && !instalado, chave = `levai-guia-${instalar ? 'instalar' : 'avisos'}`;
   // Ao entrar de novo na conta, o aparelho volta a receber sem precisar tocar no sino.
-  if (som && d.eu.tipo !== 'admin' && permissao() === 'granted') { inscrever().catch(() => {}); return; }
-  if (!noIphone) return;
-  const passo = instalado ? 'avisos' : 'instalar', chave = `levai-guia-${passo}`;
-  if (instalado && (d.eu.tipo === 'admin' || permissao() === 'sem')) return;
+  if (p === 'granted') { if (som && !dono) inscrever().catch(() => {}); if (!instalar || noAndroid) return; }
+  if (!instalar && (dono || p === 'sem')) return;
   // Uma vez por dia, até a pessoa instalar ou ligar os avisos.
   try { const hoje = new Date().toLocaleDateString('sv'); if (localStorage.getItem(chave) === hoje) return; localStorage.setItem(chave, hoje); } catch { /* mostra sempre */ }
-  if (!instalado) guiaInstalar(); else if (permissao() === 'denied') guiaNegado(); else guiaAvisos();
+  if (instalar) guiaInstalar(); else if (p === 'denied') guiaNegado(); else guiaAvisos();
 }
 // O dono testa no próprio aparelho: inscreve, pede o aviso ao banco e tem 10 segundos para bloquear a tela.
 $('btnTeste').onclick = async () => {
