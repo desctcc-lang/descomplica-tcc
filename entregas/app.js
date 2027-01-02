@@ -375,6 +375,26 @@ function mostrar(tela) {
 function erroGeral(t) { $('erroGeral').textContent = t || ''; $('erroGeral').hidden = !t; }
 
 const vistos = {};
+// Corrida cancelada depois do aceite: o aviso cobre a tela do motoboy e só sai quando ele toca em Entendi,
+// mesmo que a página tenha ficado fechada na hora do cancelamento.
+let cientes = []; try { cientes = JSON.parse(localStorage.getItem('levai-cancelamentos')) || []; } catch { /* sem armazenamento */ }
+let avisadas = '';
+function avisarCancelamento() {
+  const l = d.eu.tipo !== 'entregador' ? [] : d.corridas.filter(c => c.minha && c.status === 'cancelada' && !cientes.includes(c.id) && Date.now() - new Date(c.aceita_em) < 12 * 36e5);
+  const ids = l.map(c => c.id).join(); if (ids === avisadas) return;
+  const antes = avisadas.split(','), nova = l.some(c => !antes.includes(c.id)); avisadas = ids;
+  if (!l.length) { $('shCancelada').close(); return; }
+  $('tCanc').textContent = l.length > 1 ? `${l.length} corridas canceladas` : 'Corrida cancelada';
+  $('cancLista').innerHTML = l.map(c => `<article><p><b>Corrida ${c.codigo}, ${esc(c.restaurante.nome)}</b></p><p>${c.coletada_em ? 'Não faça a entrega. Combine a devolução do pedido com a empresa.' : 'Não vá até a loja buscar o pedido.'}</p>${atalhos(atalho(zap(c.restaurante.telefone, `Olá! Aqui é ${d.eu.nome}, sobre a corrida ${c.codigo} do Levaí, que foi cancelada.`), 'conversa', 'WhatsApp'), atalho(fone(c.restaurante.telefone), 'fone', 'Ligar'))}</article>`).join('');
+  if (!$('shCancelada').open) $('shCancelada').showModal();
+  if (nova) { navigator.vibrate?.([400, 150, 400, 150, 400]); tocar(); }
+}
+$('shCancelada').addEventListener('cancel', e => e.preventDefault());
+$('cancOk').onclick = () => {
+  cientes = [...cientes, ...avisadas.split(',')].slice(-100);
+  try { localStorage.setItem('levai-cancelamentos', JSON.stringify(cientes)); } catch { /* vale só nesta visita */ }
+  avisarCancelamento();
+};
 async function atualizar() {
   const minha = ++vez;
   try {
@@ -386,7 +406,7 @@ async function atualizar() {
     // Guarda por conta: na demonstração, a empresa vê ao voltar o que o motoboy fez.
     const antes = vistos[novo.eu.id]; vistos[novo.eu.id] = new Map([...novo.corridas.map(c => [c.id, c.status]), ...(novo.recargas || []).map(r => ['rec' + r.id, r.situacao])]);
     ultimo = txt; d = novo;
-    mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu();
+    mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu(); avisarCancelamento();
     if (d.eu.tipo === 'entregador') {
       const n = d.corridas.filter(c => c.status === 'aberta').length;
       document.title = (n ? `(${n}) ` : '') + 'Levaí entregas';
