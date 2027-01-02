@@ -3,7 +3,7 @@
 // O dia de trabalho vira às 5h, porque há entregas de madrugada.
 const diaDe = x => new Date(new Date(x) - 5 * 36e5).toLocaleDateString('sv');
 function criarDemo() {
-  const CHAVE = 'levai-demo-11', ATIVAS = ['aberta', 'aceita', 'coletada'];
+  const CHAVE = 'levai-demo-12', ATIVAS = ['aberta', 'aceita', 'coletada'];
   const atras = min => new Date(Date.now() - min * 60000).toISOString();
   const mun = (m, uf) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['-]/g, ' ').trim().replace(/\s+/g, ' ') + '/' + uf;
   const falha = m => { throw new Error(m); };
@@ -36,7 +36,8 @@ function criarDemo() {
     const L = (dias, tipo, categoria, valor, descricao = '') => ({ id: 'l' + ++n, tipo, categoria, valor, descricao, dia: new Date(Date.now() - dias * 864e5).toLocaleDateString('sv') });
     const lancamentos = [L(0, 'entrada', 'Vendas por delivery', 48600), L(0, 'entrada', 'Vendas no balcão', 31250), L(0, 'saida', 'Ingredientes', 21840, 'Queijo e farinha'), L(0, 'saida', 'Embalagens', 6400, 'Caixas de pizza'),
       L(1, 'entrada', 'Vendas por delivery', 52300), L(1, 'saida', 'Água, luz e gás', 11900, 'Botijão'), L(2, 'entrada', 'Vendas no balcão', 27800), L(3, 'saida', 'Funcionários', 35000, 'Diária do ajudante')];
-    return { comissao: 50, lancamentos, limite: 2, bloqueios: [], favoritos: [{ r: 'r1', e: 'e1' }], perfis, corridas, n };
+    const recargas = [{ id: 3, r: 'r2', valor: 5000, criado: atras(18), situacao: 'pendente' }, { id: 2, r: 'r1', valor: 2000, criado: atras(9 * 1440), situacao: 'confirmada' }, { id: 1, r: 'r1', valor: 5000, criado: atras(31 * 1440), situacao: 'confirmada' }];
+    return { recargas, pix: { chave: 'exemplo', nome: 'Levaí Entregas', cidade: 'São Gonçalo' }, comissao: 50, lancamentos, limite: 2, bloqueios: [], favoritos: [{ r: 'r1', e: 'e1' }], perfis, corridas, n };
   }
   let mem;
   const ler = () => { try { mem = JSON.parse(localStorage.getItem(CHAVE)) || mem; } catch { /* sem armazenamento: fica na memória */ } return mem ||= semente(); };
@@ -112,6 +113,19 @@ function criarDemo() {
       if (a.p_pioneira && vagas(b) < 1) falha('As vagas de pioneira acabaram.');
       Object.assign(b.perfis.find(p => p.id === a.p_id), { pioneira: a.p_pioneira, gratis: a.p_pioneira ? 50 : 0 });
     },
+    pedir_recarga(b, a) {
+      if (!b.pix.chave) falha('A recarga ainda não está disponível.');
+      if (!(a.p_valor >= 1000 && a.p_valor <= 100000)) falha('A recarga vai de R$ 10,00 a R$ 1.000,00.');
+      if (b.recargas.some(x => x.r === ID.restaurante && x.situacao === 'pendente')) falha('Você já tem uma recarga aguardando confirmação.');
+      b.recargas.unshift({ id: ++b.n, r: ID.restaurante, valor: a.p_valor, criado: atras(0), situacao: 'pendente' });
+    },
+    cancelar_recarga(b) { b.recargas = b.recargas.filter(x => !(x.r === ID.restaurante && x.situacao === 'pendente')); },
+    adm_recarga(b, a) {
+      const x = b.recargas.find(x => x.id === a.p_id && x.situacao === 'pendente'); if (!x) falha('Essa recarga já foi conferida.');
+      x.situacao = a.p_confirmar ? 'confirmada' : 'recusada';
+      if (a.p_confirmar) b.perfis.find(p => p.id === x.r).saldo += x.valor;
+    },
+    adm_pix(b, a) { b.pix = { chave: a.p_pix, nome: a.p_nome, cidade: a.p_cidade }; },
     adm_limite(b, a) { if (!(a.p_valor >= 1 && a.p_valor <= 5)) falha('Escolha de 1 a 5.'); b.limite = a.p_valor; },
     salvar_lancamento(b, a) {
       if (!(a.p_valor >= 1 && a.p_valor <= 1e8)) falha('Informe um valor válido.');
@@ -167,7 +181,7 @@ function criarDemo() {
       const p = b.perfis.find(p => p.id === a.p_id);
       if (!a.p_valor) falha('Informe um valor válido.');
       if (a.p_valor < 0 && p.saldo + a.p_valor < reservado(b, p.id)) falha('O saldo ficaria menor que o reservado para corridas abertas.');
-      p.saldo += a.p_valor;
+      p.saldo += a.p_valor; b.recargas.unshift({ id: ++b.n, r: p.id, valor: a.p_valor, criado: atras(0), situacao: 'confirmada' });
     },
     adm_situacao: (b, a) => { b.perfis.find(p => p.id === a.p_id).aprovado = a.p_aprovado; },
     adm_comissao(b, a) { if (!(a.p_valor >= 0 && a.p_valor <= 10000)) falha('Informe um valor válido.'); b.comissao = a.p_valor; },
@@ -202,6 +216,10 @@ function criarDemo() {
           outras: papel !== 'entregador' && ['aceita', 'coletada'].includes(c.status) ? b.corridas.filter(o => o !== c && o.entregador_id === c.entregador_id && ['aceita', 'coletada'].includes(o.status)).length : 0, exclusiva: exclusiva(c), nota: papel === 'entregador' ? null : c.nota || null, entregador: (ve && b.perfis.find(p => p.id === c.entregador_id)) || null };
       });
       const fim = b.corridas.filter(c => c.status === 'entregue'), deHoje = l => l.filter(c => dia(c.entregue) === hoje);
+      if (papel !== 'entregador') {
+        r.pix = { ...b.pix, telefone: b.perfis.find(p => p.tipo === 'admin').telefone };
+        r.recargas = b.recargas.filter(x => papel === 'admin' ? x.situacao === 'pendente' : x.r === eu.id).slice(0, papel === 'admin' ? 200 : 10).map(x => { const p = b.perfis.find(p => p.id === x.r); return { ...x, empresa: p.nome, telefone: p.telefone }; });
+      }
       if (papel === 'restaurante') {
         r.reservado = reservado(b, eu.id);
         r.favoritos = b.perfis.filter(p => ehFav(b, eu.id, p.id));

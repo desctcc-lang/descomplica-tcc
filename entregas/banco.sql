@@ -81,9 +81,13 @@ create index on public.lancamentos (restaurante_id, dia);
 create table public.creditos (
   id bigint generated always as identity primary key,
   restaurante_id uuid not null references public.perfis(id),
-  valor integer not null, criado timestamptz not null default now()
+  valor integer not null, criado timestamptz not null default now(),
+  -- A empresa avisa que pagou (pendente); o dono confere o Pix e só então o saldo muda.
+  situacao text not null default 'confirmada' check (situacao in ('pendente','confirmada','recusada'))
 );
+create unique index on public.creditos (restaurante_id) where situacao = 'pendente';
 create table public.ajustes (
+  pix text not null default '', pix_nome text not null default '', pix_cidade text not null default '', -- conta que recebe as recargas
   id boolean primary key default true check (id),
   comissao integer not null default 50 check (comissao between 0 and 10000),
   vagas integer not null default 20,          -- empresas pioneiras
@@ -529,7 +533,44 @@ begin
     municipio = left(trim(coalesce(p_municipio,'')),80), uf = coalesce(public.levai_uf(p_uf),''), avisos = coalesce(p_avisos,true) where id = eu.id;
 end $$;
 
+-- ---------- Recarga de crédito para taxas ----------
+create function public.pedir_recarga(p_valor integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+begin
+  if (select pix from public.ajustes) = '' then raise exception 'A recarga ainda não está disponível.'; end if;
+  if p_valor is null or p_valor not between 1000 and 100000 then raise exception 'A recarga vai de R$ 10,00 a R$ 1.000,00.'; end if;
+  insert into public.creditos (restaurante_id, valor, situacao) values (eu.id, p_valor, 'pendente');
+exception when unique_violation then raise exception 'Você já tem uma recarga aguardando confirmação.';
+end $$;
+create function public.cancelar_recarga() returns void
+language plpgsql security definer set search_path = '' as $$
+declare eu public.perfis := public.levai_eu('restaurante');
+begin
+  delete from public.creditos where restaurante_id = eu.id and situacao = 'pendente';
+  if not found then raise exception 'Essa recarga já foi conferida.'; end if;
+end $$;
+
 -- ---------- Admin ----------
+create function public.adm_recarga(p_id bigint, p_confirmar boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.creditos;
+begin
+  perform public.levai_eu('admin');
+  update public.creditos set situacao = case when p_confirmar then 'confirmada' else 'recusada' end
+    where id = p_id and situacao = 'pendente' returning * into r;
+  if not found then raise exception 'Essa recarga já foi conferida.'; end if;
+  if p_confirmar then update public.perfis set saldo = saldo + r.valor where id = r.restaurante_id; end if;
+  perform public.levai_push(array[r.restaurante_id], case when p_confirmar then 'Recarga confirmada' else 'Recarga não confirmada' end,
+    case when p_confirmar then 'Seu crédito já está disponível.' else 'Não localizamos o Pix. Fale com o Levaí.' end);
+end $$;
+create function public.adm_pix(p_pix text, p_nome text, p_cidade text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.levai_eu('admin');
+  if coalesce(trim(p_pix),'') = '' or coalesce(trim(p_nome),'') = '' or coalesce(trim(p_cidade),'') = '' then raise exception 'Preencha a chave, o nome e a cidade.'; end if;
+  update public.ajustes set pix = left(trim(p_pix),77), pix_nome = left(trim(p_nome),80), pix_cidade = left(trim(p_cidade),80) where id;
+end $$;
 create function public.adm_credito(p_id uuid, p_valor integer) returns void
 language plpgsql security definer set search_path = '' as $$
 declare reservado integer;
@@ -654,6 +695,14 @@ begin
           order by (x.status = 'aberta') desc, (x.status in ('aceita','coletada')) desc, x.criada desc limit 300) c
     join public.perfis p on p.id = c.restaurante_id
     left join public.perfis e on e.id = c.entregador_id), '[]'));
+  if eu.tipo <> 'entregador' then
+    r := r || (select jsonb_build_object('pix', jsonb_build_object('chave', pix, 'nome', pix_nome, 'cidade', pix_cidade,
+      'telefone', (select telefone from public.perfis where tipo = 'admin' order by id limit 1))) from public.ajustes);
+    r := r || jsonb_build_object('recargas', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'valor', x.valor, 'criado', x.criado,
+        'situacao', x.situacao, 'empresa', x.nome, 'telefone', x.telefone) order by x.id desc)
+      from (select k.*, p.nome, p.telefone from public.creditos k join public.perfis p on p.id = k.restaurante_id
+        where k.restaurante_id = eu.id or (eu.tipo = 'admin' and k.situacao = 'pendente') order by k.id desc limit case when eu.tipo = 'admin' then 200 else 10 end) x), '[]'));
+  end if;
   if eu.tipo = 'restaurante' then
     r := r || jsonb_build_object('favoritos', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', p.nome,
       'telefone', p.telefone, 'aprovado', p.aprovado, 'nota_soma', p.nota_soma, 'nota_qtd', p.nota_qtd) order by p.nome)
@@ -716,7 +765,7 @@ revoke execute on function public.levai_novo_usuario(), public.levai_eu(text), p
   public.levai_mun(text,text), public.levai_uf(text) from public, anon, authenticated;
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_pioneira','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
+    and p.proname in ('pedir_recarga','cancelar_recarga','adm_recarga','adm_pix','criar_corrida','cancelar_corrida','marcar_pago','trocar_entregador','bloquear_motoboy','salvar_inscricao','remover_inscricao','adm_pioneira','adm_limite','salvar_lancamento','excluir_lancamento','financeiro','abrir_corrida','favoritar','favoritar_telefone','avaliar_corrida','aceitar_corrida','desistir_corrida',
       'coletar_corrida','entregar_corrida','salvar_perfil','adm_credito','adm_cancelar','adm_situacao','adm_comissao','painel')
   loop
     execute format('revoke execute on function %s from public, anon', f);

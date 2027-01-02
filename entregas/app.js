@@ -163,6 +163,59 @@ function painelEmpresa() {
 const CATS = { entrada: ['Vendas no balcão', 'Vendas por delivery', 'Outras entradas'], saida: ['Ingredientes', 'Embalagens', 'Funcionários', 'Aluguel', 'Água, luz e gás', 'Impostos', 'Equipamentos', 'Outras saídas'] };
 const sinal = (tipo, v) => (tipo === 'entrada' ? '+ ' : '- ') + R$(v);
 const dataBr = x => x.split('-').reverse().join('/');
+// ---------- Recarga de crédito ----------
+// Monta o Pix Copia e Cola (padrão BR Code do Banco Central), já com o valor.
+const semAcento = (t, n) => String(t).normalize('NFD').replace(/[^\x20-\x7e]/g, '').trim().slice(0, n);
+function codigoPix({ chave, nome, cidade }, valor) {
+  const f = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const s = f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', chave)) + f('52', '0000') + f('53', '986') + (valor ? f('54', (valor / 100).toFixed(2)) : '') + f('58', 'BR') + f('59', semAcento(nome, 25)) + f('60', semAcento(cidade, 15)) + f('62', f('05', '***')) + '6304';
+  let crc = 0xffff;
+  for (const c of s) { crc ^= c.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? crc << 1 ^ 0x1021 : crc << 1) & 0xffff; }
+  return s + crc.toString(16).toUpperCase().padStart(4, '0');
+}
+// Deixa a chave no formato que o Pix exige, conforme o tipo.
+function chavePix(tipo, t) {
+  const n = t.replace(/\D/g, '');
+  if (tipo === 'doc' && /^(\d{11}|\d{14})$/.test(n)) return n;
+  if (tipo === 'fone' && numero(t)) return '+' + numero(t);
+  if (tipo === 'email' && /^\S+@\S+\.\S+$/.test(t)) return t.toLowerCase();
+  if (tipo === 'aleatoria' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) return t.toLowerCase();
+  throw new Error('Confira a chave Pix: ela não combina com o tipo escolhido.');
+}
+const tipoPix = c => /^\+/.test(c) ? 'fone' : /@/.test(c) ? 'email' : /^\d+$/.test(c) ? 'doc' : 'aleatoria';
+const cobre = v => { const n = d.comissao ? Math.floor(v / d.comissao) : 0; return n > 0 ? `Cobre ${n} ${n === 1 ? 'corrida' : 'corridas'}` : ''; };
+const valorRecarga = () => { const v = centavos($('recValor').value); if (!(v >= 1000 && v <= 100000)) throw new Error('A recarga vai de R$ 10,00 a R$ 1.000,00.'); return v; };
+function notaRecarga() {
+  const v = centavos($('recValor').value), livre = d.eu.saldo - d.reservado;
+  for (const b of document.querySelectorAll('[data-valor]')) b.setAttribute('aria-pressed', +b.dataset.valor === v);
+  $('recCobre').textContent = v >= 1000 && v <= 100000 ? `${livre < 0 ? `Quita ${R$(-livre)} em taxas e sobra ${R$(v + livre)}. ` : ''}${cobre(v + livre) ? cobre(v + livre) + (livre > 0 ? ', somando o crédito que você já tem.' : '.') : ''}` || 'Valor pronto para pagar.' : 'A recarga vai de R$ 10,00 a R$ 1.000,00.';
+}
+function telaRecarga() {
+  const p = d.recargas.find(r => r.situacao === 'pendente'), SIT = { pendente: 'Em conferência', confirmada: 'Confirmada', recusada: 'Pix não localizado' };
+  $('fRec').hidden = !!p || !d.pix.chave; $('recFora').hidden = !!p || !!d.pix.chave; $('recPend').hidden = !p;
+  if (p) $('recPend').innerHTML = `<div class="espera">${ic('relogio')}<div><strong>${R$(p.valor)} em conferência</strong><p>Você avisou em ${hora(p.criado)}. O crédito entra assim que o Levaí confirmar o Pix.</p></div></div>${numero(d.pix.telefone) ? `<a class="forte cheio" target="_blank" rel="noopener" href="${esc(zap(d.pix.telefone, `Olá! Aqui é ${d.eu.nome}. Fiz uma recarga de ${R$(p.valor)} no Levaí. Segue o comprovante.`))}">${ic('conversa')}Enviar comprovante</a>` : ''}<button type="button" class="link" id="recCancelar">Cancelar este aviso</button>`;
+  $('recDest').textContent = fonte.demo ? 'Demonstração: não faça nenhum pagamento.' : `Recebedor: ${d.pix.nome}. Chave: ${d.pix.chave}`;
+  $('recLista').innerHTML = d.recargas.map(r => `<p class="rec r-${r.situacao}"><span>${hora(r.criado)}<small>${SIT[r.situacao]}</small></span><b>${R$(r.valor)}</b></p>`).join('') || 'Nenhuma recarga ainda.';
+  notaRecarga();
+}
+function abrirRecarga() { for (const x of document.querySelectorAll('dialog[open]')) x.close(); telaRecarga(); $('shRecarga').showModal(); }
+document.addEventListener('click', e => { if (e.target.closest('[data-recarga]')) abrirRecarga(); });
+$('recValor').oninput = notaRecarga;
+$('shRecarga').addEventListener('click', async e => {
+  const v = e.target.closest('[data-valor]');
+  if (v) { $('recValor').value = (v.dataset.valor / 100).toFixed(2).replace('.', ','); return notaRecarga(); }
+  if (e.target.closest('#recCancelar')) { try { await agir('cancelar_recarga', undefined, 'Aviso cancelado'); } catch (x) { toast(x.message); } }
+});
+$('recCopiar').onclick = async () => {
+  let c; try { c = codigoPix(d.pix, valorRecarga()); } catch (x) { return toast(x.message); }
+  if (fonte.demo) return toast('Na demonstração, o código Pix não é copiado.');
+  try { await navigator.clipboard.writeText(c); toast('Código copiado. Cole no aplicativo do seu banco'); } catch { toast('Não consegui copiar. Use a chave: ' + d.pix.chave); }
+};
+$('fRec').onsubmit = async e => {
+  e.preventDefault(); const b = e.submitter; if (b) b.disabled = true;
+  try { await agir('pedir_recarga', { p_valor: valorRecarga() }, 'Aviso enviado. O crédito entra após a conferência'); $('shRecarga').scrollTop = 0; } catch (x) { toast(x.message); } finally { if (b) b.disabled = false; }
+};
+const erroChamada = x => { if (/em taxas em aberto/.test(x.message)) abrirRecarga(); toast(x.message); };
 let caixa, editando = null;
 function categorias(atual) { const l = CATS[$('lTipo').value]; $('lCat').innerHTML = opcoes(l.map(x => [x, x]), atual || l[0]); }
 function limparLanc() { editando = null; const t = $('lTipo').value; $('fLanc').reset(); $('lTipo').value = t; categorias(); $('lSalvar').textContent = 'Lançar'; $('tLanc').textContent = 'Novo lançamento'; }
@@ -230,7 +283,7 @@ let menuDe = '';
 function desenharMenu() {
   const t = d.eu.tipo;
   if (menuDe !== t) { menuDe = t; $('menu').className = 'm' + MENU[t].length; $('menu').innerHTML = MENU[t].map(([k, i, n]) => `<button data-ir="${k}"${k === 'chamar' ? ' class="chamar"' : ''}><span>${ic(i)}</span>${n}<em hidden></em></button>`).join(''); }
-  const conta = t === 'restaurante' ? { pedidos: d.resumo.tudo.pagar } : t === 'entregador' ? { corridas: d.corridas.filter(c => c.status === 'aberta').length, andamento: d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)).length } : { motoboys: d.perfis.filter(p => p.tipo === 'entregador' && !p.aprovado).length };
+  const conta = t === 'restaurante' ? { pedidos: d.resumo.tudo.pagar } : t === 'entregador' ? { corridas: d.corridas.filter(c => c.status === 'aberta').length, andamento: d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)).length } : { motoboys: d.perfis.filter(p => p.tipo === 'entregador' && !p.aprovado).length, empresas: d.recargas.length };
   for (const b of $('menu').children) {
     const k = b.dataset.ir, n = conta[k]; if (k === onde[t]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     b.lastElementChild.hidden = !n; b.lastElementChild.textContent = n || '';
@@ -258,7 +311,7 @@ document.addEventListener('click', e => {
 });
 const AJUDA = {
   caixa: () => ({ titulo: 'Caixa grátis para sempre', texto: 'Você pode controlar as entradas e saídas da sua empresa sem pagar nada, mesmo sem chamar motoboy. Os fretes que você pagar entram sozinhos. Só a sua empresa vê estes valores no site.' }),
-  credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite.${d.eu.gratis ? ` Você tem ${d.eu.gratis} corridas grátis, que são usadas antes do crédito.` : ''} Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site.` }),
+  credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite.${d.eu.gratis ? ` Você tem ${d.eu.gratis} corridas grátis, que são usadas antes do crédito.` : ''} Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site. Para pôr crédito, toque em Recarregar.` }),
   rapido: () => ({ titulo: 'Chamada em um toque', texto: 'O motoboy vai ao seu endereço cadastrado e tem 10 minutos para buscar. Destino e frete você informa na retirada. Se ele atrasar, você chama outro sem nova taxa.' }),
   favoritos: () => ({ titulo: 'Como funcionam os favoritos', texto: 'Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais. O motoboy precisa ter cadastro liberado. Você também pode favoritar pelo menu de três pontos do pedido.' }),
 };
@@ -267,7 +320,7 @@ const telas = {
   restaurante() {
     const livre = d.eu.saldo - d.reservado;
     $('rSaldo').textContent = R$(Math.abs(livre));
-    $('rSaldoTxt').textContent = livre < 0 ? 'Taxas a acertar' : 'Crédito'; $('rNome').textContent = d.eu.nome;
+    $('rSaldoTxt').textContent = livre < 0 ? 'Taxas a acertar' : 'Crédito para taxas'; $('rCobre').textContent = d.recargas.some(r => r.situacao === 'pendente') ? 'Recarga em conferência' : livre > 0 ? cobre(livre) : ''; if ($('shRecarga').open) telaRecarga(); $('rNome').textContent = d.eu.nome;
     const q = (k, v, t, f) => `<button data-quadro="${f}"><b>${v}</b><span>${t}</span></button>`;
     $('rQuadros').innerHTML = q('mes', R$(d.mes.fretes), `em fretes pagos neste mês, ${d.mes.n} ${d.mes.n === 1 ? 'entrega' : 'entregas'}`, '') + q('pagar', d.resumo.tudo.pagar, 'fretes a pagar', 'pagar') + q('avaliar', d.resumo.tudo.avaliar, 'entregas para avaliar', 'avaliar');
     $('rPioneira').hidden = !d.eu.gratis; $('rPioneira').innerHTML = `<b>${d.eu.gratis}</b><span><strong>${d.eu.gratis === 1 ? 'corrida grátis' : 'corridas grátis'}</strong><small>Benefício de empresa pioneira. O frete do motoboy continua normal.</small></span>`;
@@ -299,6 +352,9 @@ const telas = {
   admin() {
     $('btnComissao').textContent = `Taxa: ${R$(d.comissao)}`;
     $('btnLimite').textContent = `Limite: ${d.limite} por motoboy`;
+    $('btnPix').textContent = d.pix.chave ? `Pix das recargas: ${d.pix.chave}` : 'Cadastrar Pix das recargas'; $('btnPix').classList.toggle('forte', !d.pix.chave);
+    $('aRecBox').hidden = !d.recargas.length;
+    $('aRec').innerHTML = d.recargas.map(r => `<article><div class="quem">${avatar(r.empresa)}<div><strong>${esc(r.empresa)}</strong><small>Avisou em ${hora(r.criado)}</small></div><b class="preco">${R$(r.valor)}</b></div>${bt('rec_sim', r.id, 'Confirmar recarga', 1)}<div class="dois">${bt('rec_nao', r.id, 'Não recebi')}${zap(r.telefone) ? `<a class="botao" target="_blank" rel="noopener" href="${esc(zap(r.telefone, `Olá, ${r.empresa}! Aqui é do Levaí, sobre a sua recarga de ${R$(r.valor)}.`))}">WhatsApp</a>` : ''}</div></article>`).join('');
     $('aVagas').textContent = d.vagas ? `Vagas de empresa pioneira: restam ${d.vagas}.` : 'As vagas de empresa pioneira acabaram.';
     $('aNumeros').innerHTML = [['Comissão neste mês', R$(d.com_mes)], ['Hoje', R$(d.com_hoje)], ['Desde o início', R$(d.com_total)]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
     const maior = Math.max(1, ...d.dias.map(x => x.valor));
@@ -328,7 +384,7 @@ async function atualizar() {
     const txt = JSON.stringify(novo);
     if (txt === ultimo) return;
     // Guarda por conta: na demonstração, a empresa vê ao voltar o que o motoboy fez.
-    const antes = vistos[novo.eu.id]; vistos[novo.eu.id] = new Map(novo.corridas.map(c => [c.id, c.status]));
+    const antes = vistos[novo.eu.id]; vistos[novo.eu.id] = new Map([...novo.corridas.map(c => [c.id, c.status]), ...(novo.recargas || []).map(r => ['rec' + r.id, r.situacao])]);
     ultimo = txt; d = novo;
     mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu();
     if (d.eu.tipo === 'entregador') {
@@ -336,6 +392,7 @@ async function atualizar() {
       document.title = (n ? `(${n}) ` : '') + 'Levaí entregas';
       if (antes && d.corridas.some(c => c.status === 'aberta' && !antes.has(c.id))) { toast('Nova corrida disponível'); navigator.vibrate?.(200); tocar(); }
     } else document.title = 'Levaí entregas';
+    if (d.eu.tipo === 'restaurante' && antes) for (const r of d.recargas) if (antes.get('rec' + r.id) === 'pendente' && r.situacao !== 'pendente') toast(r.situacao === 'confirmada' ? `Recarga de ${R$(r.valor)} confirmada` : `O Pix de ${R$(r.valor)} não foi localizado. Fale com o Levaí`);
     if (d.eu.tipo === 'restaurante' && antes) for (const c of d.corridas) {
       const era = antes.get(c.id); if (!era || era === c.status) continue;
       if (c.status === 'aceita') { toast(`${c.entregador.nome} aceitou o pedido ${c.codigo}`); tocar(); }
@@ -437,13 +494,21 @@ document.querySelector('main').addEventListener('click', async e => {
   if (acao === 'desistir_corrida') return confirma('Desistir da corrida?', 'Ela volta para a lista dos outros motoboys.', 'Desistir', 'Corrida devolvida');
   if (acao === 'entregar_corrida') return confirma('Confirmar entrega?', c.forma === 'cliente' ? `Confirme só depois de receber ${R$(c.valor)} do cliente.` : c.pago ? 'A empresa já registrou o pagamento do frete.' : `A empresa verá que ainda precisa pagar ${c.valor ? R$(c.valor) : 'o frete'} direto a você.`, c.forma === 'cliente' ? 'Recebi e entreguei' : 'Confirmar', () => { festejar(); return 'Entrega concluída'; });
   if (acao === 'bloquear') return abrir({ titulo: `Bloquear ${p.nome}?`, texto: 'Não poderá aceitar novas corridas.', sim: 'Bloquear', fazer: () => agir('adm_situacao', { p_id: id, p_aprovado: false }, 'Motoboy bloqueado') });
-  if (acao === 'credito') return abrir({ titulo: `Crédito para ${p.nome}`, texto: 'Lance depois de confirmar o Pix do restaurante. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Crédito lançado') });
+  if (acao === 'rec_sim' || acao === 'rec_nao') {
+    const r = d.recargas.find(r => String(r.id) === id), sim = acao === 'rec_sim';
+    return abrir({ titulo: sim ? `Confirmar ${R$(r.valor)} de ${r.empresa}?` : 'Não recebeu este Pix?', texto: sim ? 'Veja antes no extrato do seu banco se o valor entrou. Comprovante sozinho pode ser falso.' : `${r.empresa} verá que o Pix não foi localizado, e o crédito não muda.`, sim: sim ? 'O Pix entrou, confirmar' : 'Recusar', fazer: () => agir('adm_recarga', { p_id: r.id, p_confirmar: sim }, sim ? 'Crédito liberado' : 'Recarga recusada') });
+  }
+  if (acao === 'credito') return abrir({ titulo: `Crédito para ${p.nome}`, texto: 'Para acerto fora do pedido de recarga. Confira o Pix antes. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Crédito lançado') });
   b.disabled = true;
   try { await (acao === 'liberar' ? agir('adm_situacao', { p_id: id, p_aprovado: true }, 'Motoboy liberado') : agir(acao, { p_id: id }, OK[acao])); if (acao === 'aceitar_corrida') { foco = id; ir('andamento'); festejar(); } }
   catch (x) { await atualizar(); toast(x.message); } finally { b.disabled = false; }
 });
 
 $('btnComissao').onclick = () => abrir({ titulo: 'Taxa por corrida', texto: 'Vale para as próximas corridas. As que já foram chamadas mantêm a taxa antiga.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: (d.comissao / 100).toFixed(2).replace('.', ','), num: 1 }], sim: 'Salvar', fazer: v => agir('adm_comissao', { p_valor: exigir(centavos(v.valor), 'Digite um valor como 0,50.') }, 'Taxa atualizada') });
+$('btnPix').onclick = () => abrir({ titulo: 'Pix das recargas', texto: 'As empresas pagam nesta conta. Prefira uma conta de empresa (PJ).', campos: [
+  { id: 'tipo', nome: 'Tipo de chave', valor: tipoPix(d.pix.chave), opcoes: [['doc', 'CPF ou CNPJ'], ['fone', 'Celular'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória']] },
+  { id: 'chave', nome: 'Chave Pix', valor: d.pix.chave }, { id: 'nome', nome: 'Nome do titular da conta', valor: d.pix.nome }, { id: 'cidade', nome: 'Cidade do titular', valor: d.pix.cidade }], sim: 'Salvar',
+  fazer: v => { if (!semAcento(v.nome, 25) || !semAcento(v.cidade, 15)) throw new Error('Informe o nome do titular e a cidade.'); return agir('adm_pix', { p_pix: chavePix(v.tipo, v.chave), p_nome: v.nome, p_cidade: v.cidade }, 'Pix salvo'); } });
 $('btnLimite').onclick = () => abrir({ titulo: 'Entregas ao mesmo tempo', texto: 'Quantas corridas cada motoboy pode levar juntas.', campos: [{ id: 'n', nome: 'Limite', valor: String(d.limite), opcoes: ['1', '2', '3', '4', '5'].map(x => [x, x]) }], sim: 'Salvar', fazer: v => agir('adm_limite', { p_valor: +v.n }, 'Limite atualizado') });
 $('btnDados').onclick = () => {
   const eu = d.eu, campos = [{ id: 'nome', nome: 'Nome', valor: eu.nome }, { id: 'telefone', nome: 'WhatsApp com DDD', valor: eu.telefone }];
@@ -458,7 +523,7 @@ const publicado = fav => n => `Corrida publicada${fav ? ' para seus favoritos' :
 $('btnRapido').onclick = $('btnRapido2').onclick = async e => {
   const b = e.currentTarget, fav = d.favoritos.some(f => f.aprovado); b.disabled = true;
   try { await agir('criar_corrida', { p_destino: '', p_bairro: '', p_cliente: '', p_telefone: '', p_valor: null, p_obs: '', p_forma: 'empresa', p_municipio: d.eu.municipio, p_uf: d.eu.uf, p_favoritos: fav }, publicado(fav)); publicou(); }
-  catch (x) { toast(x.message); } finally { b.disabled = false; }
+  catch (x) { erroChamada(x); } finally { b.disabled = false; }
 };
 const publicou = () => { if ($('shChamar').open) $('shChamar').close(); ir('inicio'); };
 $('btnForm').onclick = () => $('shChamar').showModal();
@@ -467,7 +532,7 @@ $('fCorrida').onsubmit = async e => {
   try {
     await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('cliente'), p_telefone: v('telCliente'), p_valor: v('valor') ? exigir(centavos(v('valor')), 'Digite o valor como 8,00.') : null, p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, publicado(fav));
     const manter = ['valor', 'forma', 'municipio', 'uf', 'favPrimeiro'].map(i => [i, $(i).value]); e.target.reset(); for (const [i, x] of manter) $(i).value = x; notaForma(); publicou();
-  } catch (x) { toast(x.message); } finally { b.disabled = false; }
+  } catch (x) { erroChamada(x); } finally { b.disabled = false; }
 };
 
 $('valor').oninput = $('forma').onchange = () => notaForma();

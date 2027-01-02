@@ -75,7 +75,8 @@
 
 <section id="restaurante" hidden>
   <div data-tela="inicio">
-    <div class="titulo"><div><p class="sub">Olá,</p><h1 id="rNome"></h1></div><p class="credito"><small id="rSaldoTxt"></small><b id="rSaldo"></b><button type="button" class="ajuda" data-ajuda="credito" aria-label="Ajuda"><svg class="ic" aria-hidden="true"><use href="#i-ajuda"/></svg></button></p></div>
+    <div class="titulo"><div><p class="sub">Olá,</p><h1 id="rNome"></h1></div></div>
+    <div class="saldo"><p><small id="rSaldoTxt"></small><b id="rSaldo"></b><small id="rCobre"></small></p><button type="button" class="ajuda" data-ajuda="credito" aria-label="Ajuda"><svg class="ic" aria-hidden="true"><use href="#i-ajuda"/></svg></button><button type="button" data-recarga><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg>Recarregar</button></div>
     <p id="rPioneira" class="pioneira" hidden></p>
     <div id="rAtivas" class="lista"></div>
     <div class="chamada"><button id="btnRapido" class="forte"><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg>Chamar motoboy agora</button>
@@ -126,10 +127,11 @@
     <div class="titulo"><h1>Comissões</h1></div>
     <dl class="numeros" id="aNumeros"></dl>
     <div class="dois"><button id="btnComissao"></button><button id="btnLimite"></button></div>
+    <button id="btnPix" class="cheio"></button>
     <h2>Últimos 7 dias</h2><div id="aDias" class="cartao"></div>
   </div>
   <div data-tela="motoboys" hidden><div class="titulo"><h1>Motoboys</h1></div><div id="aEnt" class="lista grade"></div></div>
-  <div data-tela="empresas" hidden><div class="titulo"><div><h1>Empresas</h1><p id="aVagas" class="nota"></p></div></div><div id="aRest" class="lista grade"></div></div>
+  <div data-tela="empresas" hidden><div class="titulo"><div><h1>Empresas</h1><p id="aVagas" class="nota"></p></div></div><div id="aRecBox" hidden><h2>Recargas para conferir</h2><div id="aRec" class="lista grade"></div><h2>Todas as empresas</h2></div><div id="aRest" class="lista grade"></div></div>
   <div data-tela="corridas" hidden><div class="titulo"><h1>Corridas recentes</h1></div><div id="aCorridas" class="lista grade"></div></div>
 </section>
 </main>
@@ -162,6 +164,18 @@
         <label for="lDia">Data</label><input id="lDia" type="date"><p class="nota">Sem data, vale hoje.</p>
         <button class="forte" id="lSalvar">Lançar</button>
       </form></dialog>
+<dialog id="shRecarga" class="folha" aria-labelledby="tRec"><div class="puxa"><h2 id="tRec">Recarregar crédito</h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-xis"/></svg></button></div>
+  <div id="recPend" hidden></div>
+  <form id="fRec">
+    <p class="nota">O crédito paga só a taxa do Levaí. O frete você paga direto ao motoboy.</p>
+    <div class="valores" role="group" aria-label="Valor da recarga"><button type="button" data-valor="2000">R$ 20</button><button type="button" data-valor="5000">R$ 50</button><button type="button" data-valor="10000">R$ 100</button><button type="button" data-valor="20000">R$ 200</button></div>
+    <label for="recValor">Ou digite outro valor</label><input id="recValor" inputmode="decimal" value="50,00">
+    <p id="recCobre" class="aviso"></p>
+    <ol class="passos"><li><b>Pague por Pix</b><span>Copie o código e cole no aplicativo do seu banco, em Pix Copia e Cola.</span><button type="button" class="forte cheio" id="recCopiar"><svg class="ic" aria-hidden="true"><use href="#i-pix"/></svg>Copiar código Pix</button><small id="recDest"></small></li><li><b>Avise que pagou</b><span>O crédito entra depois que o Levaí conferir o pagamento.</span><button class="cheio">Já paguei</button></li></ol>
+  </form>
+  <p id="recFora" class="aviso" hidden>A recarga ainda não está disponível. Fale com o Levaí.</p>
+  <h2>Suas recargas</h2><div id="recLista" class="cartao"></div>
+</dialog>
 <dialog id="shCliente" class="folha" aria-labelledby="tCli"><div class="puxa"><h2 id="tCli">O que o cliente vê</h2><button type="button" class="redondo" data-fechar aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-xis"/></svg></button></div>
   <div id="cliTela"></div>
   <p id="cliNota" class="aviso">Na demonstração, o link não é enviado. Com o site no ar, aqui aparecem os botões de WhatsApp e de copiar o link.</p>
