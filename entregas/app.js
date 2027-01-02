@@ -530,7 +530,7 @@ $('btnForm').onclick = () => $('shChamar').showModal();
 $('fCorrida').onsubmit = async e => {
   e.preventDefault(); const b = e.submitter || e.target.querySelector('.forte'), v = id => $(id).value.trim(), fav = !$('boxFav').hidden && v('favPrimeiro') === 's'; b.disabled = true;
   try {
-    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('cliente'), p_telefone: v('telCliente'), p_valor: v('valor') ? exigir(centavos(v('valor')), 'Digite o valor como 8,00.') : null, p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, publicado(fav));
+    await agir('criar_corrida', { p_destino: v('destino'), p_bairro: v('bairro'), p_cliente: v('nomeCliente'), p_telefone: v('telCliente'), p_valor: v('valor') ? exigir(centavos(v('valor')), 'Digite o valor como 8,00.') : null, p_obs: v('obs'), p_forma: v('forma'), p_municipio: v('municipio'), p_uf: v('uf'), p_favoritos: fav }, publicado(fav));
     const manter = ['valor', 'forma', 'municipio', 'uf', 'favPrimeiro'].map(i => [i, $(i).value]); e.target.reset(); for (const [i, x] of manter) $(i).value = x; notaForma(); publicou();
   } catch (x) { erroChamada(x); } finally { b.disabled = false; }
 };
