@@ -284,7 +284,7 @@ let menuDe = '';
 function desenharMenu() {
   const t = d.eu.tipo;
   if (menuDe !== t) { menuDe = t; $('menu').className = 'm' + MENU[t].length; $('menu').innerHTML = MENU[t].map(([k, i, n]) => `<button data-ir="${k}"${k === 'chamar' ? ' class="chamar"' : ''}><span>${ic(i)}</span>${n}<em hidden></em></button>`).join(''); }
-  const conta = t === 'restaurante' ? { pedidos: d.resumo.tudo.pagar } : t === 'entregador' ? { corridas: d.corridas.filter(c => c.status === 'aberta').length, andamento: d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)).length } : { motoboys: d.perfis.filter(p => p.tipo === 'entregador' && !p.aprovado).length, empresas: d.recargas.length };
+  const conta = t === 'restaurante' ? { pedidos: d.resumo.tudo.pagar } : t === 'entregador' ? { corridas: d.corridas.filter(c => c.status === 'aberta').length, andamento: d.corridas.filter(c => c.minha && ['aceita', 'coletada'].includes(c.status)).length } : { empresas: d.recargas.length };
   for (const b of $('menu').children) {
     const k = b.dataset.ir, n = conta[k]; if (k === onde[t]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     b.lastElementChild.hidden = !n; b.lastElementChild.textContent = n || '';
@@ -314,7 +314,7 @@ const AJUDA = {
   caixa: () => ({ titulo: 'Caixa grátis para sempre', texto: 'Você pode controlar as entradas e saídas da sua empresa sem pagar nada, mesmo sem chamar motoboy. Os fretes que você pagar entram sozinhos. Só a sua empresa vê estes valores no site.' }),
   credito: () => ({ titulo: 'Crédito para taxas', texto: `Serve só para a taxa de ${R$(d.comissao)} por corrida, descontada no aceite.${d.eu.gratis ? ` Você tem ${d.eu.gratis} corridas grátis, que são usadas antes do crédito.` : ''} Sem crédito, as taxas ficam em aberto até R$ 2,00. O frete nunca passa pelo site. Para pôr crédito, toque em Recarregar.` }),
   rapido: () => ({ titulo: 'Chamada em um toque', texto: 'O motoboy vai ao seu endereço cadastrado e tem 15 minutos para buscar. Destino e frete você informa na retirada. Se ele atrasar, você chama outro sem nova taxa.' }),
-  favoritos: () => ({ titulo: 'Como funcionam os favoritos', texto: 'Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais. O motoboy precisa ter cadastro liberado. Você também pode favoritar pelo menu de três pontos do pedido.' }),
+  favoritos: () => ({ titulo: 'Como funcionam os favoritos', texto: 'Eles veem suas corridas primeiro. Se nenhum aceitar em 1 minuto, a corrida abre para os demais. O motoboy precisa ter cadastro no Levaí. Você também pode favoritar pelo menu de três pontos do pedido.' }),
 };
 
 const telas = {
@@ -363,7 +363,7 @@ const telas = {
     const ent = d.perfis.filter(p => p.tipo === 'entregador').sort((a, b) => a.aprovado - b.aprovado), res = d.perfis.filter(p => p.tipo === 'restaurante');
     $('aEnt').innerHTML = ent.map(p => `<article><div class="quem">${avatar(p.nome)}<div><strong>${esc(p.nome)}</strong><small>${media(p)}, ${p.feitas} entregas</small></div>${p.aprovado ? menuMais(`<button class="perigo" data-acao="bloquear" data-id="${esc(p.id)}">Bloquear motoboy</button>`) : ''}</div>
       <p class="nota">${p.municipio ? `${esc(p.municipio)}/${esc(p.uf)}${p.avisos ? '' : ', avisos desligados'}` : 'Sem município, não recebe avisos'}. ${esc(p.telefone)}</p>${contagem(p.motivos) ? `<p class="nota">Reclamações: ${esc(contagem(p.motivos))}</p>` : ''}${p.bloqueios ? `<p class="alerta">Bloqueado por ${p.bloqueios} ${p.bloqueios === 1 ? 'empresa' : 'empresas'}</p>` : ''}
-      ${p.aprovado ? '' : bt('liberar', p.id, 'Liberar cadastro', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhum motoboy cadastrado.');
+      ${p.aprovado ? '' : bt('liberar', p.id, 'Desbloquear motoboy', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhum motoboy cadastrado.');
     $('aRest').innerHTML = res.map(p => `<article><div class="quem">${avatar(p.nome)}<div><strong>${esc(p.nome)}</strong><small>${p.feitas} entregas</small>${p.pioneira ? `<small>Pioneira, restam ${p.gratis} grátis</small>` : ''}</div><p class="tempoBusca"><b>${R$(p.saldo)}</b><small>${p.saldo < 0 ? 'a acertar' : 'de crédito'}</small></p>${menuMais(`<button data-acao="pioneira" data-id="${esc(p.id)}">${p.pioneira ? 'Retirar vaga de pioneira' : 'Dar vaga de pioneira'}</button>`)}</div>${bt('credito', p.id, 'Adicionar crédito', 1)}${atalhos(atalho(zap(p.telefone, `Olá, ${p.nome}! Aqui é do Levaí.`), 'conversa', 'WhatsApp'), atalho(fone(p.telefone), 'fone', 'Ligar'))}</article>`).join('') || vazio('Nenhuma empresa cadastrada.');
     lista('aCorridas', d.corridas.slice(0, 15), 'admin', 'Nenhuma corrida ainda.');
   },
@@ -391,6 +391,7 @@ function avisarCancelamento() {
   if (nova) { navigator.vibrate?.([400, 150, 400, 150, 400]); tocar(); }
 }
 $('shCancelada').addEventListener('cancel', e => e.preventDefault());
+$('shCancelada').addEventListener('close', () => { if (d && !publico) guiar(); });
 $('cancOk').onclick = () => {
   cientes = [...cientes, ...avisadas.split(',')].slice(-100);
   try { localStorage.setItem('levai-cancelamentos', JSON.stringify(cientes)); } catch { /* vale só nesta visita */ }
@@ -407,7 +408,7 @@ async function atualizar() {
     // Guarda por conta: na demonstração, a empresa vê ao voltar o que o motoboy fez.
     const antes = vistos[novo.eu.id]; vistos[novo.eu.id] = new Map([...novo.corridas.map(c => [c.id, c.status]), ...(novo.recargas || []).map(r => ['rec' + r.id, r.situacao])]);
     ultimo = txt; d = novo;
-    mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu(); avisarCancelamento();
+    mostrar(d.eu.tipo); telas[d.eu.tipo](); desenharMenu(); avisarCancelamento(); guiar();
     if (d.eu.tipo === 'entregador') {
       const n = d.corridas.filter(c => c.status === 'aberta').length;
       document.title = (n ? `(${n}) ` : '') + 'Levaí entregas';
@@ -459,14 +460,55 @@ const gravarSom = v => { som = v; try { localStorage.setItem('levai-som', v ? '1
 $('btnAvisos').onclick = async () => {
   const ligar = !som; gravarSom(ligar); $('btnAvisos').disabled = true;
   try {
-    if (ligar) { preparar(); await audio?.resume(); tocar(); toast(await inscrever()); } else { await desinscrever(); toast('Som e avisos desligados'); }
+    if (ligar) { preparar(); await audio?.resume(); tocar(); const r = await inscrever(); if (noIphone && !instalado && !fonte.demo) guiaInstalar(); else if (noIphone && permissao() === 'denied') guiaNegado(); else toast(r); } else { await desinscrever(); toast('Som e avisos desligados'); }
   } catch (x) { toast((ligar ? 'Som ligado, mas a notificação falhou: ' : 'Não consegui desligar: ') + x.message); } finally { $('btnAvisos').disabled = false; }
 };
 mostrarSom();
+
+// ---------- Primeiro acesso no iPhone ----------
+// O iPhone só entrega notificação ao site instalado na Tela de Início: no navegador, mostra como instalar;
+// aberto pelo ícone, oferece ligar os avisos.
+const noIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const permissao = () => 'Notification' in window && 'PushManager' in window ? Notification.permission : 'sem';
+let fazerGuia;
+function abrirGuia(titulo, html, botao, fazer) {
+  $('tGuia').textContent = titulo; $('guiaTxt').innerHTML = html; $('guiaOk').textContent = botao; fazerGuia = fazer;
+  if (!$('shGuia').open) $('shGuia').showModal();
+}
+$('guiaOk').onclick = () => fazerGuia ? fazerGuia() : $('shGuia').close();
+const passos = l => `<ol class="roteiro">${l.map(([i, t]) => `<li><p>${t}</p>${i ? ic(i) : ''}</li>`).join('')}</ol>`;
+const guiaInstalar = () => abrirGuia('Instale o Levaí no seu iPhone', `<p>Sem instalar, o iPhone não avisa com a tela bloqueada. Leva menos de 1 minuto.</p>${passos([
+  ['partilhar', 'Toque em <b>Compartilhar</b>, na barra do navegador. Se não achar, toque antes nos <b>três pontos</b>.'],
+  ['somar', 'Role a lista, toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.'],
+  ['casa', 'Abra o Levaí pelo <b>ícone novo</b> e entre com o mesmo e-mail e senha.'],
+  ['sino', 'Toque em <b>Ligar avisos</b> e em <b>Permitir</b>.']])}<p class="nota">Não aparece Adicionar à Tela de Início? Abra este endereço no Safari: <b>${esc(location.host)}</b></p>`, 'Entendi');
+const guiaNegado = () => abrirGuia('Libere os avisos no iPhone', passos([['', 'Abra os <b>Ajustes</b> do iPhone.'], ['', 'Toque em <b>Notificações</b> e depois em <b>Levaí</b>.'], ['', 'Ligue <b>Permitir Notificações</b> e volte para cá.'], ['', 'Toque no <b>sino</b>, no topo da tela.']]), 'Entendi');
+const guiaAvisos = () => abrirGuia('Ligue os avisos', `<div class="quem"><span class="avatar" aria-hidden="true">${ic('sino')}</span><p>${d.eu.tipo === 'entregador' ? 'Receba as corridas novas mesmo com a tela bloqueada.' : 'Saiba quando o motoboy aceitar e entregar, mesmo com a tela bloqueada.'}</p></div><p class="nota">O iPhone vai perguntar. Toque em Permitir.</p>`, 'Ligar avisos', async () => {
+  $('guiaOk').disabled = true;
+  try {
+    gravarSom(true); preparar(); const r = await inscrever();
+    if (permissao() === 'denied') return guiaNegado();
+    $('shGuia').close(); toast(r);
+  } catch (x) { $('shGuia').close(); toast('Não consegui ligar os avisos: ' + x.message); } finally { $('guiaOk').disabled = false; }
+});
+let guiado = '';
+function guiar() {
+  if (fonte.demo || guiado === d.eu.id || document.querySelector('dialog[open]')) return; guiado = d.eu.id;
+  // Ao entrar de novo na conta, o aparelho volta a receber sem precisar tocar no sino.
+  if (som && d.eu.tipo !== 'admin' && permissao() === 'granted') { inscrever().catch(() => {}); return; }
+  if (!noIphone) return;
+  const passo = instalado ? 'avisos' : 'instalar', chave = `levai-guia-${passo}`;
+  if (instalado && (d.eu.tipo === 'admin' || permissao() === 'sem')) return;
+  // Uma vez por dia, até a pessoa instalar ou ligar os avisos.
+  try { const hoje = new Date().toLocaleDateString('sv'); if (localStorage.getItem(chave) === hoje) return; localStorage.setItem(chave, hoje); } catch { /* mostra sempre */ }
+  if (!instalado) guiaInstalar(); else if (permissao() === 'denied') guiaNegado(); else guiaAvisos();
+}
 // O dono testa no próprio aparelho: inscreve, pede o aviso ao banco e tem 10 segundos para bloquear a tela.
 $('btnTeste').onclick = async () => {
   $('btnTeste').disabled = true;
   try {
+    if (noIphone && !instalado && !fonte.demo) return guiaInstalar();
     const r = await inscrever(); if (r !== LIGADAS) return toast(r.replace('Som ligado. ', ''));
     await fonte.acao('testar_aviso', {}); toast('Bloqueie a tela agora. O aviso chega em cerca de 10 segundos.');
   } catch (x) { toast('O teste falhou: ' + x.message); } finally { $('btnTeste').disabled = false; }
@@ -533,7 +575,7 @@ document.querySelector('main').addEventListener('click', async e => {
   }
   if (acao === 'credito') return abrir({ titulo: `Crédito para ${p.nome}`, texto: 'Para acerto fora do pedido de recarga. Confira o Pix antes. Use valor negativo para corrigir um lançamento.', campos: [{ id: 'valor', nome: 'Valor em reais', valor: '50,00', num: 1 }], sim: 'Adicionar', fazer: v => agir('adm_credito', { p_id: id, p_valor: exigir(centavos(v.valor), 'Digite um valor como 50,00.') }, 'Crédito lançado') });
   b.disabled = true;
-  try { await (acao === 'liberar' ? agir('adm_situacao', { p_id: id, p_aprovado: true }, 'Motoboy liberado') : agir(acao, { p_id: id }, OK[acao])); if (acao === 'aceitar_corrida') { foco = id; ir('andamento'); festejar(); } }
+  try { await (acao === 'liberar' ? agir('adm_situacao', { p_id: id, p_aprovado: true }, 'Motoboy desbloqueado') : agir(acao, { p_id: id }, OK[acao])); if (acao === 'aceitar_corrida') { foco = id; ir('andamento'); festejar(); } }
   catch (x) { await atualizar(); toast(x.message); } finally { b.disabled = false; }
 });
 

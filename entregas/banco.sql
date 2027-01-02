@@ -17,7 +17,7 @@ create table public.perfis (
   -- Crédito só para as taxas do app. O frete nunca passa por aqui.
   -- Pode ficar negativo até R$ 2,00 em taxas a acertar.
   saldo integer not null default 0 check (saldo >= -200),
-  aprovado boolean not null default false,
+  aprovado boolean not null default true, -- cadastro entra liberado; o dono bloqueia quem der problema
   pioneira boolean not null default false,               -- uma das primeiras empresas
   gratis integer not null default 0 check (gratis >= 0), -- corridas sem taxa que ainda restam
   nota_soma integer not null default 0, nota_qtd integer not null default 0, -- estrelas recebidas pelo entregador
@@ -442,7 +442,7 @@ language plpgsql security definer set search_path = '' as $$
 declare eu public.perfis := public.levai_eu('entregador'); c public.corridas;
 begin
   select * into eu from public.perfis where id = eu.id for update;
-  if not eu.aprovado then raise exception 'Seu cadastro ainda não está liberado.'; end if;
+  if not eu.aprovado then raise exception 'Seu cadastro está bloqueado. Fale com o Levaí.'; end if;
   perform public.levai_expirar();
   if (select count(*) from public.corridas where entregador_id = eu.id and status in ('aceita','coletada')) >= (select limite from public.ajustes)
     then raise exception 'Conclua uma entrega antes de aceitar outra. O limite é de % ao mesmo tempo.', (select limite from public.ajustes); end if;

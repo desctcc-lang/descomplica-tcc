@@ -162,7 +162,7 @@ function criarDemo() {
       c.nota = a.p_nota; c.motivos = a.p_nota === 5 ? [] : a.p_motivos || [];
     },
     aceitar_corrida(b, a) {
-      if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro ainda não está liberado.');
+      if (!b.perfis.find(p => p.id === ID.entregador).aprovado) falha('Seu cadastro está bloqueado. Fale com o Levaí.');
       if (b.corridas.filter(c => c.entregador_id === ID.entregador && ['aceita', 'coletada'].includes(c.status)).length >= b.limite) falha(`Conclua uma entrega antes de aceitar outra. O limite é de ${b.limite} ao mesmo tempo.`);
       const alvo = b.corridas.find(c => c.id === a.p_id);
       if (alvo && (alvo.evitar === ID.entregador || bloqueado(b, alvo.restaurante_id, ID.entregador) || (exclusiva(alvo) && !ehFav(b, alvo.restaurante_id, ID.entregador)))) falha('Essa corrida não está mais disponível.');
